@@ -1553,7 +1553,7 @@ def main() -> None:
             f'<div class="side-note"><b>Dataset</b><br>{n_text}<br><br>'
             f'<b>Model yang dibandingkan</b><br>{compared_models}<br><br>'
             f'<b>Model untuk prediksi</b><br>{html.escape(str(meta.get("best_model_name", "Tidak tersedia")))}<br><br>'
-            f'Proyek akhir, Analisis Data Statistik</div>', unsafe_allow_html=True)
+            f'Final Project, Analisis Data Statistik</div>', unsafe_allow_html=True)
 
     if raw is None:
         callout("File hotel_reservations_clean_dataset.csv tidak ditemukan. Letakkan di folder yang sama dengan app.py lalu muat ulang halaman.",
