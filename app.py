@@ -1537,8 +1537,8 @@ def main() -> None:
     cv = load_csv(str(CV_PATH))
 
     with st.sidebar:
-        st.markdown('<div class="brand"><div class="brand-name">StayWise</div>'
-                    '<div class="brand-sub">Analitik pembatalan hotel</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="brand"><div class="brand-name"> Analisis Data Statistik </div>'
+                    '<div class="brand-sub">Hotel Reservation Cancellation Analytics</div></div>', unsafe_allow_html=True)
         page = st.radio("Navigasi", PAGES, label_visibility="collapsed")
         n_text = f"{len(raw):,} reservasi" if raw is not None else "Dataset belum dimuat"
         # Daftar model diambil dari file evaluasi; urutan tampilan: Random Forest, Logistic Regression, XGBoost.
