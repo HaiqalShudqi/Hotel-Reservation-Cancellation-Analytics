@@ -1,5 +1,5 @@
 """
-StayWise | Analitik Pembatalan Reservasi Hotel
+Analisis Data Statistik | Hotel Reservation Cancellation Analytics
 ===============================================
 File yang harus berada di folder yang sama dengan app.py:
   - hotel_reservations_clean_dataset.csv
