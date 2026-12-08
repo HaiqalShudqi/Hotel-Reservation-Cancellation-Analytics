@@ -1541,9 +1541,18 @@ def main() -> None:
                     '<div class="brand-sub">Analitik pembatalan hotel</div></div>', unsafe_allow_html=True)
         page = st.radio("Navigasi", PAGES, label_visibility="collapsed")
         n_text = f"{len(raw):,} reservasi" if raw is not None else "Dataset belum dimuat"
+        # Daftar model diambil dari file evaluasi; urutan tampilan: Random Forest, Logistic Regression, XGBoost.
+        preferred = ["Random Forest", "Logistic Regression", "XGBoost"]
+        if summary is not None and "model" in summary.columns:
+            found = summary["model"].dropna().unique().tolist()
+            names = [m for m in preferred if m in found] + [m for m in found if m not in preferred]
+        else:
+            names = preferred
+        compared_models = "<br>".join(html.escape(str(m)) for m in names)
         st.markdown(
             f'<div class="side-note"><b>Dataset</b><br>{n_text}<br><br>'
-            f'<b>Model yang digunakan</b><br>{html.escape(str(meta.get("best_model_name", "Tidak tersedia")))}<br><br>'
+            f'<b>Model yang dibandingkan</b><br>{compared_models}<br><br>'
+            f'<b>Model untuk prediksi</b><br>{html.escape(str(meta.get("best_model_name", "Tidak tersedia")))}<br><br>'
             f'Proyek akhir, Analisis Data Statistik</div>', unsafe_allow_html=True)
 
     if raw is None:
