@@ -1,7 +1,7 @@
 """
-StayWise | Hotel Reservation Cancellation Analytics
-====================================================
-Files required in the same folder as app.py:
+StayWise | Analitik Pembatalan Reservasi Hotel
+===============================================
+File yang harus berada di folder yang sama dengan app.py:
   - hotel_reservations_clean_dataset.csv
   - model_metadata.json
   - best_hotel_cancellation_model.joblib
@@ -9,8 +9,8 @@ Files required in the same folder as app.py:
   - repeated_holdout_detail.csv
   - 10_fold_cv_detail.csv
 
-All evaluation numbers are read from the supplied CSV files. Nothing in this
-file hardcodes or estimates model performance.
+Seluruh angka evaluasi dibaca dari file CSV yang disediakan. Tidak ada metrik
+performa model yang ditulis manual atau diperkirakan di dalam file ini.
 """
 
 from __future__ import annotations
@@ -28,7 +28,7 @@ import streamlit as st
 from plotly.subplots import make_subplots
 
 # ============================================================
-# 1. CONFIGURATION
+# 1. KONFIGURASI
 # ============================================================
 APP_DIR = Path(__file__).parent
 DATA_PATH = APP_DIR / "hotel_reservations_clean_dataset.csv"
@@ -39,12 +39,12 @@ HOLDOUT_PATH = APP_DIR / "repeated_holdout_detail.csv"
 CV_PATH = APP_DIR / "10_fold_cv_detail.csv"
 
 st.set_page_config(
-    page_title="StayWise | Hotel Cancellation Analytics",
+    page_title="StayWise | Analitik Pembatalan Hotel",
     layout="wide",
     initial_sidebar_state="expanded",
 )
 
-# Palette: navy primary, blue accents, restrained status colours.
+# Palet: biru tua sebagai warna utama, aksen biru, warna status secukupnya.
 NAVY = "#0B2545"
 BLUE = "#1D4E89"
 MID_BLUE = "#4F8FC9"
@@ -57,74 +57,76 @@ RED = "#B23A32"
 ORANGE = "#C77D1A"
 GREEN = "#2F7D57"
 
+# Kunci = nilai pada data; tampilan = bahasa Indonesia.
 STATUS_COLORS = {"Canceled": RED, "Not Canceled": BLUE}
+STATUS_ID = {"Canceled": "Dibatalkan", "Not Canceled": "Tidak Dibatalkan"}
 MODEL_COLORS = {"Logistic Regression": "#9AA8B8", "Random Forest": NAVY, "XGBoost": MID_BLUE}
 FONT = "Inter, 'Segoe UI', Helvetica, Arial, sans-serif"
 SERIF = "'Source Serif 4', Georgia, 'Times New Roman', serif"
 
 PAGES = [
-    "Executive Overview",
-    "Exploratory Analysis",
-    "Model Performance",
-    "Cancellation Drivers",
-    "Prediction Center",
-    "Dataset Explorer",
-    "Methodology",
+    "Ringkasan Eksekutif",
+    "Analisis Eksploratif",
+    "Performa Model",
+    "Faktor Pembatalan",
+    "Pusat Prediksi",
+    "Penjelajah Data",
+    "Metodologi",
 ]
 
 LEAD_BINS = [-1, 7, 30, 90, 180, np.inf]
-LEAD_LABELS = ["0–7 days", "8–30 days", "31–90 days", "91–180 days", "181+ days"]
-MIN_GROUP = 30  # groups smaller than this are not charted as rates
+LEAD_LABELS = ["0–7 hari", "8–30 hari", "31–90 hari", "91–180 hari", "181+ hari"]
+MIN_GROUP = 30  # kelompok lebih kecil dari ini tidak ditampilkan sebagai tingkat pembatalan
 
 FEATURE_LABELS = {
-    "no_of_adults": "Adults",
-    "no_of_children": "Children",
-    "no_of_weekend_nights": "Weekend nights",
-    "no_of_week_nights": "Week nights",
-    "type_of_meal_plan": "Meal plan",
-    "required_car_parking_space": "Parking space required",
-    "room_type_reserved": "Room type",
-    "lead_time": "Lead time (days)",
-    "arrival_year": "Arrival year",
-    "arrival_month": "Arrival month",
-    "arrival_date": "Arrival day of month",
-    "market_segment_type": "Market segment",
-    "repeated_guest": "Repeated guest",
-    "no_of_previous_cancellations": "Previous cancellations",
-    "no_of_previous_bookings_not_canceled": "Previous bookings not canceled",
-    "avg_price_per_room": "Average price per room",
-    "no_of_special_requests": "Special requests",
-    "total_nights": "Total nights",
-    "total_guests": "Total guests",
-    "arrival_month_sin": "Arrival month (sine)",
-    "arrival_month_cos": "Arrival month (cosine)",
+    "no_of_adults": "Dewasa",
+    "no_of_children": "Anak-anak",
+    "no_of_weekend_nights": "Malam akhir pekan",
+    "no_of_week_nights": "Malam hari kerja",
+    "type_of_meal_plan": "Paket makan",
+    "required_car_parking_space": "Butuh tempat parkir",
+    "room_type_reserved": "Tipe kamar",
+    "lead_time": "Lead time (hari)",
+    "arrival_year": "Tahun kedatangan",
+    "arrival_month": "Bulan kedatangan",
+    "arrival_date": "Tanggal kedatangan",
+    "market_segment_type": "Segmen pasar",
+    "repeated_guest": "Tamu berulang",
+    "no_of_previous_cancellations": "Pembatalan sebelumnya",
+    "no_of_previous_bookings_not_canceled": "Reservasi sebelumnya yang tidak dibatalkan",
+    "avg_price_per_room": "Harga rata-rata per kamar",
+    "no_of_special_requests": "Permintaan khusus",
+    "total_nights": "Total malam",
+    "total_guests": "Total tamu",
+    "arrival_month_sin": "Bulan kedatangan (sinus)",
+    "arrival_month_cos": "Bulan kedatangan (kosinus)",
 }
 
 FEATURE_DESCRIPTIONS = {
-    "booking_id": "Unique reservation identifier.",
-    "no_of_adults": "Number of adults on the reservation.",
-    "no_of_children": "Number of children on the reservation.",
-    "no_of_weekend_nights": "Weekend nights (Saturday or Sunday) booked.",
-    "no_of_week_nights": "Week nights (Monday to Friday) booked.",
-    "type_of_meal_plan": "Meal plan selected with the reservation.",
-    "required_car_parking_space": "1 if a parking space was requested, otherwise 0.",
-    "room_type_reserved": "Anonymised room type code.",
-    "lead_time": "Days between booking date and arrival date.",
-    "arrival_year": "Year of arrival.",
-    "arrival_month": "Month of arrival (1–12).",
-    "arrival_date": "Day of the month of arrival.",
-    "market_segment_type": "Booking channel or market segment.",
-    "repeated_guest": "1 if the guest has stayed before, otherwise 0.",
-    "no_of_previous_cancellations": "Prior bookings canceled by the guest.",
-    "no_of_previous_bookings_not_canceled": "Prior bookings by the guest that were not canceled.",
-    "avg_price_per_room": "Average price per room (currency not stated in the dataset).",
-    "no_of_special_requests": "Number of special requests recorded.",
-    "booking_status": "Outcome label: Canceled or Not Canceled.",
-    "booking_status_binary": "Numeric outcome label: 1 = Canceled, 0 = Not Canceled.",
+    "booking_id": "Pengenal unik reservasi.",
+    "no_of_adults": "Jumlah tamu dewasa pada reservasi.",
+    "no_of_children": "Jumlah anak-anak pada reservasi.",
+    "no_of_weekend_nights": "Jumlah malam akhir pekan (Sabtu atau Minggu) yang dipesan.",
+    "no_of_week_nights": "Jumlah malam hari kerja (Senin sampai Jumat) yang dipesan.",
+    "type_of_meal_plan": "Paket makan yang dipilih pada reservasi.",
+    "required_car_parking_space": "1 jika tamu meminta tempat parkir, selain itu 0.",
+    "room_type_reserved": "Kode tipe kamar (dianonimkan).",
+    "lead_time": "Jumlah hari antara tanggal pemesanan dan tanggal kedatangan.",
+    "arrival_year": "Tahun kedatangan.",
+    "arrival_month": "Bulan kedatangan (1–12).",
+    "arrival_date": "Tanggal kedatangan dalam bulan.",
+    "market_segment_type": "Saluran pemesanan atau segmen pasar.",
+    "repeated_guest": "1 jika tamu pernah menginap sebelumnya, selain itu 0.",
+    "no_of_previous_cancellations": "Jumlah reservasi sebelumnya yang dibatalkan tamu.",
+    "no_of_previous_bookings_not_canceled": "Jumlah reservasi sebelumnya yang tidak dibatalkan tamu.",
+    "avg_price_per_room": "Harga rata-rata per kamar (mata uang tidak dinyatakan dalam dataset).",
+    "no_of_special_requests": "Jumlah permintaan khusus yang tercatat.",
+    "booking_status": "Label hasil: Canceled (dibatalkan) atau Not Canceled (tidak dibatalkan).",
+    "booking_status_binary": "Label hasil numerik: 1 = dibatalkan, 0 = tidak dibatalkan.",
 }
 
 # ============================================================
-# 2. DESIGN SYSTEM (CSS)
+# 2. SISTEM DESAIN (CSS)
 # ============================================================
 CSS = f"""
 <style>
@@ -156,7 +158,7 @@ section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked) 
     padding-top:.9rem; margin-top:1.2rem; }}
 .side-note b {{ color:#FFFFFF !important; font-weight:600; }}
 
-/* ---------- Page header ---------- */
+/* ---------- Header halaman ---------- */
 .page-header {{ border-bottom:2px solid {NAVY}; padding-bottom:1rem; margin-bottom:1.6rem; }}
 .page-title {{ font-family:{SERIF}; font-size:2.15rem; font-weight:700; color:{NAVY}; line-height:1.15; margin:0; }}
 .page-sub {{ color:{MUTED}; font-size:1rem; margin:.5rem 0 0; max-width:860px; line-height:1.55; }}
@@ -171,7 +173,7 @@ section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked) 
 .kpi-value {{ font-family:{SERIF}; font-size:2rem; font-weight:700; color:{NAVY}; line-height:1.2; margin:.25rem 0 .15rem; }}
 .kpi-note {{ font-size:.78rem; color:{MUTED}; line-height:1.4; }}
 
-/* ---------- Callouts & findings ---------- */
+/* ---------- Callout & temuan ---------- */
 .callout {{ background:#EEF3F9; border-left:4px solid {BLUE}; padding:.9rem 1.15rem; margin:.7rem 0 1.1rem;
     font-size:.93rem; line-height:1.6; color:{INK}; }}
 .callout.caution {{ background:#FBF3E6; border-left-color:{ORANGE}; }}
@@ -183,14 +185,14 @@ section[data-testid="stSidebar"] label[data-baseweb="radio"]:has(input:checked) 
 .finding-text {{ color:{INK}; font-size:.9rem; line-height:1.55; }}
 .note {{ color:{MUTED}; font-size:.82rem; line-height:1.5; margin:.2rem 0 .6rem; }}
 
-/* ---------- Tabs ---------- */
+/* ---------- Tab ---------- */
 .stTabs [data-baseweb="tab-list"] {{ gap:1.7rem; border-bottom:1px solid {RULE}; }}
 .stTabs [data-baseweb="tab"] {{ padding:.6rem 0; background:transparent; height:auto; }}
 .stTabs [data-baseweb="tab"] p {{ font-weight:500; color:{MUTED}; font-size:.95rem; }}
 .stTabs [aria-selected="true"] p {{ color:{NAVY}; font-weight:600; }}
 .stTabs [data-baseweb="tab-highlight"] {{ background:{NAVY}; height:2px; }}
 
-/* ---------- Forms & buttons ---------- */
+/* ---------- Form & tombol ---------- */
 div[data-testid="stForm"] {{ background:{PALE}; border:1px solid {RULE}; border-radius:3px; padding:1.3rem 1.4rem; }}
 [data-testid="stFormSubmitButton"] button {{ background:{NAVY}; color:#FFFFFF; border:0; border-radius:3px;
     font-weight:600; width:100%; padding:.6rem 1rem; }}
@@ -199,7 +201,7 @@ div[data-testid="stForm"] {{ background:{PALE}; border:1px solid {RULE}; border-
     padding-bottom:.3rem; margin:1rem 0 .6rem; }}
 .form-group.first {{ margin-top:0; }}
 
-/* ---------- Model table ---------- */
+/* ---------- Tabel model ---------- */
 table.mt {{ width:100%; border-collapse:collapse; font-size:.92rem; margin:.3rem 0 .4rem; }}
 table.mt th {{ text-align:right; color:{MUTED}; font-weight:600; font-size:.8rem; padding:.6rem .8rem;
     border-bottom:2px solid {NAVY}; }}
@@ -209,7 +211,7 @@ table.mt td.best {{ background:#EEF3F9; color:{NAVY}; font-weight:700; }}
 table.mt td.name {{ font-weight:600; color:{NAVY}; }}
 table.mt .sd {{ color:{MUTED}; font-weight:400; font-size:.8rem; }}
 
-/* ---------- Probability bar ---------- */
+/* ---------- Bar probabilitas ---------- */
 .pcard {{ background:{PALE}; border:1px solid {RULE}; padding:1.3rem 1.4rem; }}
 .p-label {{ font-size:.85rem; color:{MUTED}; }}
 .p-value {{ font-family:{SERIF}; font-size:3.2rem; font-weight:700; line-height:1.1; }}
@@ -220,7 +222,7 @@ table.mt .sd {{ color:{MUTED}; font-weight:400; font-size:.8rem; }}
 .pbar-scale {{ display:flex; justify-content:space-between; font-size:.75rem; color:{MUTED}; }}
 .empty {{ border:1px dashed {STEEL}; padding:2.2rem 1.4rem; text-align:center; color:{MUTED}; font-size:.93rem; line-height:1.6; }}
 
-/* ---------- Workflow steps ---------- */
+/* ---------- Alur kerja ---------- */
 .step {{ border-top:2px solid {NAVY}; padding:.7rem .2rem 1rem 0; }}
 .step-n {{ font-family:{SERIF}; font-size:1.4rem; font-weight:700; color:{BLUE}; }}
 .step-t {{ font-weight:600; color:{NAVY}; font-size:.95rem; margin:.1rem 0 .3rem; }}
@@ -238,7 +240,7 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 
 # ============================================================
-# 3. DATA LAYER
+# 3. LAPISAN DATA
 # ============================================================
 @st.cache_data(show_spinner=False)
 def load_data() -> pd.DataFrame | None:
@@ -266,7 +268,7 @@ def load_model():
 
 @st.cache_data(show_spinner=False)
 def prepare_data(raw: pd.DataFrame) -> pd.DataFrame:
-    """Same target normalisation as the original app, plus analysis helper columns."""
+    """Normalisasi target sama seperti aplikasi awal, ditambah kolom bantu untuk analisis."""
     data = raw.copy()
     data["booking_status"] = data["booking_status"].astype(str).str.replace("_", " ", regex=False)
     data["_status_norm"] = data["booking_status"].str.lower().str.strip()
@@ -278,17 +280,17 @@ def prepare_data(raw: pd.DataFrame) -> pd.DataFrame:
             data["arrival_year"].astype(str) + "-" + data["arrival_month"].astype(str).str.zfill(2)
         )
     if "repeated_guest" in data:
-        data["guest_type"] = data["repeated_guest"].map({0: "New guest", 1: "Repeated guest"})
+        data["guest_type"] = data["repeated_guest"].map({0: "Tamu baru", 1: "Tamu berulang"})
     if "required_car_parking_space" in data:
-        data["parking"] = data["required_car_parking_space"].map({0: "Not required", 1: "Required"})
+        data["parking"] = data["required_car_parking_space"].map({0: "Tidak diperlukan", 1: "Diperlukan"})
     return data
 
 
 # ============================================================
-# 4. MODEL FEATURE ENGINEERING (unchanged from the original app)
+# 4. REKAYASA FITUR MODEL (tidak diubah dari aplikasi awal)
 # ============================================================
 def make_model_features(frame: pd.DataFrame) -> pd.DataFrame:
-    """Match the feature construction used by the training workflow."""
+    """Menyamakan konstruksi fitur dengan alur kerja pelatihan."""
     data = frame.copy()
     if {"no_of_weekend_nights", "no_of_week_nights"}.issubset(data.columns):
         data["total_nights"] = (
@@ -309,7 +311,7 @@ def make_model_features(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def extract_feature_importance(model):
-    """Return (importance table, method description) when the saved model supports it, else None."""
+    """Mengembalikan (tabel kepentingan, deskripsi metode, bisa_diagregasi) jika model mendukung, selain itu None."""
     try:
         steps = getattr(model, "named_steps", {})
         classifier = steps.get("classifier")
@@ -320,20 +322,20 @@ def extract_feature_importance(model):
             return None
         if hasattr(classifier, "feature_importances_"):
             values = np.asarray(classifier.feature_importances_)
-            method = f"Built-in importance scores of the fitted {type(classifier).__name__}"
+            method = f"Skor kepentingan bawaan dari {type(classifier).__name__} yang telah dilatih"
             aggregable = True
         elif hasattr(classifier, "coef_"):
             values = np.abs(np.asarray(classifier.coef_)).ravel()
-            method = f"Absolute coefficient magnitude of the fitted {type(classifier).__name__}"
+            method = f"Besar koefisien absolut dari {type(classifier).__name__} yang telah dilatih"
             aggregable = False
         else:
             return None
         if preprocessor is not None and hasattr(preprocessor, "get_feature_names_out"):
             names = preprocessor.get_feature_names_out()
         else:
-            names = np.array([f"Feature {i + 1}" for i in range(len(values))])
+            names = np.array([f"Fitur {i + 1}" for i in range(len(values))])
         if len(names) != len(values):
-            names = np.array([f"Feature {i + 1}" for i in range(len(values))])
+            names = np.array([f"Fitur {i + 1}" for i in range(len(values))])
         result = pd.DataFrame({"Feature": names, "Importance": values})
         result["Feature"] = result["Feature"].astype(str).str.replace(r"^(num|cat)__", "", regex=True)
         return result.sort_values("Importance", ascending=False), method, aggregable
@@ -342,7 +344,7 @@ def extract_feature_importance(model):
 
 
 # ============================================================
-# 5. ANALYTICS HELPERS
+# 5. FUNGSI BANTU ANALITIK
 # ============================================================
 def pct(value: float, digits: int = 1) -> str:
     return f"{value:.{digits}%}"
@@ -353,7 +355,7 @@ def label_of(feature: str) -> str:
 
 
 def rate_table(frame: pd.DataFrame, col: str, min_n: int = 0) -> pd.DataFrame:
-    """Reservations, canceled count and cancellation rate per group."""
+    """Jumlah reservasi, jumlah dibatalkan, dan tingkat pembatalan per kelompok."""
     if frame.empty:
         return pd.DataFrame(columns=[col, "Reservations", "Canceled", "Rate"])
     table = (
@@ -365,7 +367,7 @@ def rate_table(frame: pd.DataFrame, col: str, min_n: int = 0) -> pd.DataFrame:
 
 
 def gap(table: pd.DataFrame, col: str):
-    """Highest and lowest rate groups, or None when fewer than two groups exist."""
+    """Kelompok dengan tingkat tertinggi dan terendah, atau None bila kelompok kurang dari dua."""
     if len(table) < 2:
         return None
     hi_i, lo_i = table["Rate"].idxmax(), table["Rate"].idxmin()
@@ -374,7 +376,7 @@ def gap(table: pd.DataFrame, col: str):
 
 
 def quantile_groups(series: pd.Series, q: int) -> pd.Series | None:
-    """Group a numeric variable into quantile ranges with readable labels."""
+    """Mengelompokkan variabel numerik ke rentang kuantil dengan label yang mudah dibaca."""
     edges = np.unique(series.quantile(np.linspace(0, 1, q + 1)).values)
     if len(edges) < 3:
         return None
@@ -385,17 +387,17 @@ def quantile_groups(series: pd.Series, q: int) -> pd.Series | None:
 
 
 def discretize(series: pd.Series, q: int = 5) -> pd.Series:
-    """Categorical view of any variable (quantile groups for continuous numerics)."""
+    """Tampilan kategorikal untuk variabel apa pun (kuantil untuk numerik kontinu)."""
     if pd.api.types.is_numeric_dtype(series) and series.nunique() > 12:
         grouped = quantile_groups(series, q)
         if grouped is not None:
             return grouped
-        return (series > series.min()).map({True: "Above minimum", False: "At minimum"})
+        return (series > series.min()).map({True: "Di atas minimum", False: "Pada minimum"})
     return series.astype(str)
 
 
 def cramers_v(x: pd.Series, y: pd.Series) -> float:
-    """Association strength between two categorical variables, from 0 to 1."""
+    """Kekuatan asosiasi antara dua variabel kategorikal, dari 0 sampai 1."""
     ct = pd.crosstab(x, y).values.astype(float)
     n = ct.sum()
     k = min(ct.shape) - 1
@@ -407,7 +409,7 @@ def cramers_v(x: pd.Series, y: pd.Series) -> float:
 
 
 # ============================================================
-# 6. UI COMPONENTS
+# 6. KOMPONEN ANTARMUKA
 # ============================================================
 def page_header(title: str, subtitle: str) -> None:
     st.markdown(
@@ -452,7 +454,7 @@ def empty_state(message: str) -> None:
 
 
 def show_chart(fig: go.Figure) -> None:
-    """Render a Plotly figure full-width, compatible with old and new Streamlit versions."""
+    """Menampilkan grafik Plotly selebar kolom, kompatibel dengan versi Streamlit lama dan baru."""
     config = {"displayModeBar": False}
     try:
         st.plotly_chart(fig, width="stretch", theme=None, config=config)
@@ -489,7 +491,7 @@ def style_fig(fig: go.Figure, title: str, height: int = 380, xtitle: str | None 
 
 def rate_chart(table: pd.DataFrame, col: str, title: str, xtitle: str, overall: float,
                height: int = 360) -> go.Figure:
-    """Cancellation rate per group; darker bars exceed the overall rate."""
+    """Tingkat pembatalan per kelompok; batang lebih gelap berarti melebihi tingkat keseluruhan."""
     t = table.copy()
     colors = [NAVY if r > overall else STEEL for r in t["Rate"]]
     fig = go.Figure(
@@ -501,35 +503,35 @@ def rate_chart(table: pd.DataFrame, col: str, title: str, xtitle: str, overall: 
             textposition="outside",
             cliponaxis=False,
             customdata=np.column_stack([t["Reservations"], t["Canceled"]]),
-            hovertemplate="<b>%{x}</b><br>Cancellation rate: %{y:.1f}%<br>"
-                          "Reservations: %{customdata[0]:,}<br>Canceled: %{customdata[1]:,}<extra></extra>",
+            hovertemplate="<b>%{x}</b><br>Tingkat pembatalan: %{y:.1f}%<br>"
+                          "Reservasi: %{customdata[0]:,}<br>Dibatalkan: %{customdata[1]:,}<extra></extra>",
         )
     )
     fig.add_hline(y=overall * 100, line_dash="dot", line_color=RED, line_width=1.5,
-                  annotation_text=f"Overall {overall:.1%}", annotation_position="top right",
+                  annotation_text=f"Keseluruhan {overall:.1%}", annotation_position="top right",
                   annotation_font=dict(color=RED, size=11))
     top = max(t["Rate"].max() * 100, overall * 100) if len(t) else 100
     fig.update_yaxes(range=[0, top * 1.2], ticksuffix="%")
     fig.update_xaxes(type="category")
-    return style_fig(fig, title, height, xtitle, "Cancellation rate", legend=False)
+    return style_fig(fig, title, height, xtitle, "Tingkat pembatalan", legend=False)
 
 
 def render_rate_chart(frame: pd.DataFrame, col: str, title: str, xtitle: str, height: int = 360):
-    """Aggregate, drop tiny groups, draw, and return the table for interpretation."""
+    """Agregasi, buang kelompok kecil, gambar grafik, dan kembalikan tabel untuk interpretasi."""
     full = rate_table(frame, col)
     table = full[full["Reservations"] >= MIN_GROUP].reset_index(drop=True)
     if table.empty:
-        empty_state("Not enough reservations in the current selection to chart this view.")
+        empty_state("Jumlah reservasi pada pilihan saat ini tidak cukup untuk menampilkan grafik ini.")
         return table
     show_chart(rate_chart(table, col, title, xtitle, float(frame["_canceled"].mean()), height))
     omitted = len(full) - len(table)
     if omitted:
-        note(f"{omitted} group(s) with fewer than {MIN_GROUP} reservations are omitted because their rates are unreliable.")
+        note(f"{omitted} kelompok dengan kurang dari {MIN_GROUP} reservasi tidak ditampilkan karena tingkat pembatalannya tidak andal.")
     return table
 
 
 # ============================================================
-# 7. PAGE: EXECUTIVE OVERVIEW
+# 7. HALAMAN: RINGKASAN EKSEKUTIF
 # ============================================================
 def page_overview(df: pd.DataFrame, summary: pd.DataFrame | None) -> None:
     n = len(df)
@@ -537,22 +539,22 @@ def page_overview(df: pd.DataFrame, summary: pd.DataFrame | None) -> None:
     rate = canceled / n
 
     page_header(
-        "Executive Overview",
-        "Reservation cancellations in the supplied hotel dataset: how large the problem is, where it "
-        "concentrates, and how well machine-learning models can anticipate it.",
+        "Ringkasan Eksekutif",
+        "Pembatalan reservasi pada dataset hotel yang disediakan: seberapa besar masalahnya, di mana "
+        "pembatalan terkonsentrasi, dan seberapa baik model machine learning dapat mengantisipasinya.",
     )
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        kpi("Total reservations", f"{n:,}", "Records in the cleaned dataset", "navy")
+        kpi("Total reservasi", f"{n:,}", "Catatan pada dataset yang sudah dibersihkan", "navy")
     with c2:
-        kpi("Canceled reservations", f"{canceled:,}", "Labeled Canceled", "red")
+        kpi("Reservasi dibatalkan", f"{canceled:,}", "Berlabel Canceled", "red")
     with c3:
-        kpi("Cancellation rate", pct(rate), f"About 1 in {1 / rate:.0f} reservations", "red")
+        kpi("Tingkat pembatalan", pct(rate), f"Sekitar 1 dari {1 / rate:.0f} reservasi", "red")
     with c4:
-        kpi("Successful reservation rate", pct(1 - rate), f"{n - canceled:,} reservations not canceled", "green")
+        kpi("Tingkat reservasi berhasil", pct(1 - rate), f"{n - canceled:,} reservasi tidak dibatalkan", "green")
 
-    # ----- key findings computed from the data -----
+    # ----- temuan utama dihitung dari data -----
     lead = rate_table(df, "lead_band")
     seg = rate_table(df, "market_segment_type", MIN_GROUP)
     req = rate_table(df, "no_of_special_requests", MIN_GROUP).set_index("no_of_special_requests")["Rate"]
@@ -561,234 +563,237 @@ def page_overview(df: pd.DataFrame, summary: pd.DataFrame | None) -> None:
 
     findings = []
     if len(lead) >= 2:
-        findings.append(("Lead time separates risk most sharply",
-                         f"Cancellation moves from {pct(lead['Rate'].iloc[0])} for bookings made 0–7 days ahead "
-                         f"to {pct(lead['Rate'].iloc[-1])} for those made more than 180 days ahead."))
+        findings.append(("Lead time paling tajam membedakan risiko",
+                         f"Tingkat pembatalan bergerak dari {pct(lead['Rate'].iloc[0])} untuk reservasi yang dibuat 0–7 hari sebelumnya "
+                         f"menjadi {pct(lead['Rate'].iloc[-1])} untuk yang dibuat lebih dari 180 hari sebelumnya."))
     if len(seg) >= 2:
         top = seg.loc[seg["Rate"].idxmax()]
         low = seg.loc[seg["Rate"].idxmin()]
         share = top["Reservations"] / n
-        findings.append(("Booking channel matters",
-                         f"{top['market_segment_type']} reservations are {share:.0%} of volume and have the highest "
-                         f"cancellation rate ({pct(top['Rate'])}); {low['market_segment_type']} is lowest ({pct(low['Rate'])})."))
+        findings.append(("Saluran pemesanan berpengaruh",
+                         f"Reservasi {top['market_segment_type']} mencakup {share:.0%} volume dan memiliki tingkat pembatalan "
+                         f"tertinggi ({pct(top['Rate'])}); {low['market_segment_type']} terendah ({pct(low['Rate'])})."))
     if len(req) >= 2 and 0 in req.index and 1 in req.index:
-        extra = f", and {pct(req[2])} with two" if 2 in req.index else ""
-        findings.append(("Engagement signals stability",
-                         f"Reservations with no special requests cancel at {pct(req[0])}, versus {pct(req[1])} "
-                         f"with one request{extra}."))
+        extra = f", dan {pct(req[2])} dengan dua permintaan" if 2 in req.index else ""
+        findings.append(("Keterlibatan tamu menandakan stabilitas",
+                         f"Reservasi tanpa permintaan khusus dibatalkan {pct(req[0])}, dibandingkan {pct(req[1])} "
+                         f"dengan satu permintaan{extra}."))
     if len(guest) == 2:
-        findings.append(("Repeat guests rarely cancel",
-                         f"Repeated guests cancel at {pct(guest['Repeated guest'])} against "
-                         f"{pct(guest['New guest'])} for new guests, though repeated guests are a small share of bookings."))
+        findings.append(("Tamu berulang jarang membatalkan",
+                         f"Tamu berulang membatalkan {pct(guest['Tamu berulang'])} dibandingkan "
+                         f"{pct(guest['Tamu baru'])} untuk tamu baru, meskipun tamu berulang hanya porsi kecil dari reservasi."))
     if len(years) == 2:
         ys = sorted(years.index)
-        findings.append(("Rates differ sharply by arrival year",
-                         f"Cancellation was {pct(years[ys[0]])} for {ys[0]} arrivals and {pct(years[ys[1]])} for {ys[1]} arrivals, "
-                         f"so period effects should be considered before reading seasonal patterns."))
+        findings.append(("Tingkat pembatalan berbeda tajam menurut tahun",
+                         f"Pembatalan sebesar {pct(years[ys[0]])} untuk kedatangan {ys[0]} dan {pct(years[ys[1]])} untuk kedatangan {ys[1]}, "
+                         f"sehingga efek periode perlu dipertimbangkan sebelum membaca pola musiman."))
     if {"lead_time", "avg_price_per_room"}.issubset(df.columns):
         m1 = df.loc[df["_canceled"] == 1, "lead_time"].median()
         m0 = df.loc[df["_canceled"] == 0, "lead_time"].median()
-        findings.append(("Canceled bookings are booked earlier",
-                         f"Median lead time is {m1:.0f} days for canceled reservations versus {m0:.0f} days for those not canceled."))
+        findings.append(("Reservasi yang dibatalkan dibuat lebih awal",
+                         f"Median lead time adalah {m1:.0f} hari untuk reservasi yang dibatalkan, dibandingkan {m0:.0f} hari untuk yang tidak dibatalkan."))
 
-    section("Key findings", "Descriptive patterns from exploratory analysis of the full dataset.")
+    section("Temuan utama", "Pola deskriptif dari analisis eksploratif atas seluruh dataset.")
     for start in range(0, len(findings), 3):
         cols = st.columns(3)
         for col, (title, text) in zip(cols, findings[start:start + 3]):
             with col:
                 finding(title, text)
 
-    # ----- executive insight -----
-    section("Executive insight")
+    # ----- wawasan eksekutif -----
+    section("Wawasan eksekutif")
     hot = df[(df["lead_time"] > 90) & (df["market_segment_type"] == "Online") & (df["no_of_special_requests"] == 0)]
     if len(hot) >= MIN_GROUP:
         hot_rate = hot["_canceled"].mean()
         hot_share = hot["_canceled"].sum() / canceled
         callout(
-            f"Cancellation exposure is concentrated rather than evenly spread. Online reservations booked more than "
-            f"90 days ahead with no special requests make up {len(hot) / n:.0%} of all reservations but cancel at "
-            f"<b>{pct(hot_rate)}</b> and account for <b>{pct(hot_share, 0)}</b> of all cancellations. "
-            f"These attributes are natural candidates for closer monitoring, deposit or rate-policy review, and "
-            f"targeted engagement, but the data show association, not cause: any intervention should be tested before "
-            f"it is assumed to work.",
-            title="Where the exposure sits",
+            f"Eksposur pembatalan terkonsentrasi, bukan tersebar merata. Reservasi Online dengan lead time lebih dari "
+            f"90 hari dan tanpa permintaan khusus mencakup {len(hot) / n:.0%} dari seluruh reservasi, tetapi dibatalkan "
+            f"<b>{pct(hot_rate)}</b> dan menyumbang <b>{pct(hot_share, 0)}</b> dari seluruh pembatalan. "
+            f"Atribut-atribut ini layak menjadi kandidat pemantauan lebih ketat, peninjauan kebijakan deposit atau tarif, "
+            f"dan pendekatan yang terarah. Namun data hanya menunjukkan asosiasi, bukan sebab-akibat: intervensi apa pun "
+            f"perlu diuji sebelum dianggap berhasil.",
+            title="Di mana eksposur berada",
         )
     else:
-        callout("Cancellations vary substantially across lead time, booking channel and guest behaviour. "
-                "These are associations in the data and do not establish cause.", title="Where the exposure sits")
+        callout("Pembatalan bervariasi cukup besar menurut lead time, saluran pemesanan, dan perilaku tamu. "
+                "Ini adalah asosiasi dalam data dan tidak menunjukkan sebab-akibat.", title="Di mana eksposur berada")
 
     if summary is not None and {"model", "evaluation", "roc_auc_mean"}.issubset(summary.columns):
         best_row = summary.groupby("model")["roc_auc_mean"].mean().idxmax()
         rows = summary[summary["model"] == best_row]
-        parts = "; ".join(f"{r['evaluation']}: ROC-AUC {r['roc_auc_mean']:.3f}, sensitivity {r['sensitivity_mean']:.3f}, "
-                          f"specificity {r['specificity_mean']:.3f}" for _, r in rows.iterrows())
-        callout(f"{best_row} has the highest mean ROC-AUC across both evaluation protocols. {parts}. "
-                f"See Model Performance for the full comparison.", "positive", "Predictive performance")
+        parts = "; ".join(f"{r['evaluation']}: ROC-AUC {r['roc_auc_mean']:.3f}, sensitivitas {r['sensitivity_mean']:.3f}, "
+                          f"spesifisitas {r['specificity_mean']:.3f}" for _, r in rows.iterrows())
+        callout(f"{best_row} memiliki rata-rata ROC-AUC tertinggi pada kedua protokol evaluasi. {parts}. "
+                f"Lihat halaman Performa Model untuk perbandingan lengkap.", "positive", "Performa prediktif")
 
-    # ----- trend charts -----
-    section("Important patterns", "Darker bars exceed the overall cancellation rate; the dotted line marks it.")
+    # ----- grafik pola -----
+    section("Pola penting", "Batang yang lebih gelap melebihi tingkat pembatalan keseluruhan; garis putus-putus menandai tingkat tersebut.")
     left, right = st.columns(2)
     with left:
-        render_rate_chart(df, "lead_band", "Cancellation rate by lead time", "Lead time")
+        render_rate_chart(df, "lead_band", "Tingkat pembatalan menurut lead time", "Lead time")
     with right:
-        render_rate_chart(df, "market_segment_type", "Cancellation rate by market segment", "Market segment")
+        render_rate_chart(df, "market_segment_type", "Tingkat pembatalan menurut segmen pasar", "Segmen pasar")
 
     if "year_month" in df:
         monthly = df.groupby("year_month")["_canceled"].agg(Reservations="size", Rate="mean").reset_index()
         fig = make_subplots(specs=[[{"secondary_y": True}]])
-        fig.add_bar(x=monthly["year_month"], y=monthly["Reservations"], name="Reservations (left axis)",
-                    marker_color="#DCE4EE", hovertemplate="%{x}<br>Reservations: %{y:,}<extra></extra>",
+        fig.add_bar(x=monthly["year_month"], y=monthly["Reservations"], name="Reservasi (sumbu kiri)",
+                    marker_color="#DCE4EE", hovertemplate="%{x}<br>Reservasi: %{y:,}<extra></extra>",
                     secondary_y=False)
-        fig.add_scatter(x=monthly["year_month"], y=monthly["Rate"] * 100, name="Cancellation rate (right axis)",
+        fig.add_scatter(x=monthly["year_month"], y=monthly["Rate"] * 100, name="Tingkat pembatalan (sumbu kanan)",
                         mode="lines+markers", line=dict(color=NAVY, width=2.5), marker=dict(size=6),
-                        hovertemplate="%{x}<br>Cancellation rate: %{y:.1f}%<extra></extra>", secondary_y=True)
-        fig.update_yaxes(title_text="Reservations", secondary_y=False, showgrid=False)
-        fig.update_yaxes(title_text="Cancellation rate", ticksuffix="%", secondary_y=True, rangemode="tozero",
+                        hovertemplate="%{x}<br>Tingkat pembatalan: %{y:.1f}%<extra></extra>", secondary_y=True)
+        fig.update_yaxes(title_text="Reservasi", secondary_y=False, showgrid=False)
+        fig.update_yaxes(title_text="Tingkat pembatalan", ticksuffix="%", secondary_y=True, rangemode="tozero",
                          gridcolor="#E8ECF1")
         fig.update_xaxes(type="category", tickangle=-45)
-        show_chart(style_fig(fig, "Reservation volume and cancellation rate by arrival month", 400))
+        show_chart(style_fig(fig, "Volume reservasi dan tingkat pembatalan menurut bulan kedatangan", 400))
         peak = monthly.loc[monthly["Rate"].idxmax()]
         trough = monthly.loc[monthly["Rate"].idxmin()]
-        note(f"Arrival-month cancellation rates range from {pct(trough['Rate'])} ({trough['year_month']}) to "
-             f"{pct(peak['Rate'])} ({peak['year_month']}). The dataset spans only {len(monthly)} calendar months, "
-             f"so seasonality cannot be separated from year-to-year change.")
+        note(f"Tingkat pembatalan per bulan kedatangan berkisar dari {pct(trough['Rate'])} ({trough['year_month']}) hingga "
+             f"{pct(peak['Rate'])} ({peak['year_month']}). Dataset hanya mencakup {len(monthly)} bulan kalender, "
+             f"sehingga musiman tidak dapat dipisahkan dari perubahan antar tahun.")
 
 
 # ============================================================
-# 8. PAGE: EXPLORATORY DATA ANALYSIS
+# 8. HALAMAN: ANALISIS EKSPLORATIF
 # ============================================================
 def page_eda(df: pd.DataFrame) -> None:
     page_header(
-        "Exploratory Data Analysis",
-        "Cancellation rates across property, customer, timing and seasonal dimensions. Use the filters to "
-        "focus on a subset of reservations; every chart and reading below updates with the selection.",
+        "Analisis Data Eksploratif",
+        "Tingkat pembatalan menurut dimensi properti, pelanggan, waktu, dan musim. Gunakan filter untuk "
+        "berfokus pada sebagian reservasi; setiap grafik dan pembacaan di bawahnya ikut berubah sesuai pilihan.",
     )
 
     f1, f2, f3 = st.columns(3)
     with f1:
         years = sorted(df["arrival_year"].unique().tolist())
-        sel_years = st.multiselect("Arrival year", years, default=years)
+        sel_years = st.multiselect("Tahun kedatangan", years, default=years)
     with f2:
         segs = sorted(df["market_segment_type"].unique().tolist())
-        sel_segs = st.multiselect("Market segment", segs, default=segs)
+        sel_segs = st.multiselect("Segmen pasar", segs, default=segs)
     with f3:
         rooms = sorted(df["room_type_reserved"].unique().tolist())
-        sel_rooms = st.multiselect("Room type", rooms, default=rooms)
+        sel_rooms = st.multiselect("Tipe kamar", rooms, default=rooms)
 
     view = df[df["arrival_year"].isin(sel_years) & df["market_segment_type"].isin(sel_segs)
               & df["room_type_reserved"].isin(sel_rooms)]
     if view.empty:
-        empty_state("No reservations match the current filters. Select at least one value in each filter.")
+        empty_state("Tidak ada reservasi yang cocok dengan filter saat ini. Pilih setidaknya satu nilai pada setiap filter.")
         return
 
     overall = float(view["_canceled"].mean())
     k1, k2, k3 = st.columns(3)
     with k1:
-        kpi("Reservations in selection", f"{len(view):,}", f"{len(view) / len(df):.1%} of the dataset", "navy")
+        kpi("Reservasi dalam pilihan", f"{len(view):,}", f"{len(view) / len(df):.1%} dari dataset", "navy")
     with k2:
-        kpi("Cancellation rate", pct(overall), f"{int(view['_canceled'].sum()):,} canceled", "red")
+        kpi("Tingkat pembatalan", pct(overall), f"{int(view['_canceled'].sum()):,} dibatalkan", "red")
     with k3:
-        kpi("Difference from full dataset", f"{(overall - df['_canceled'].mean()) * 100:+.1f} pts",
-            "Selection rate minus overall rate")
+        kpi("Selisih dari seluruh dataset", f"{(overall - df['_canceled'].mean()) * 100:+.1f} poin",
+            "Tingkat pada pilihan dikurangi tingkat keseluruhan")
 
-    tabs = st.tabs(["Property", "Customer and segment", "Lead time and price", "Seasonality", "Correlations"])
+    tabs = st.tabs(["Properti", "Pelanggan dan segmen", "Lead time dan harga", "Musiman", "Korelasi"])
 
-    # ---- Property ----
+    # ---- Properti ----
     with tabs[0]:
         left, right = st.columns([1, 1.2])
         with left:
             counts = view["booking_status"].value_counts().reindex(["Not Canceled", "Canceled"]).dropna()
             fig = go.Figure(go.Bar(
-                y=counts.index, x=counts.values, orientation="h",
+                y=[STATUS_ID[s] for s in counts.index], x=counts.values, orientation="h",
                 marker_color=[STATUS_COLORS[s] for s in counts.index],
                 text=[f"{v:,} ({v / len(view):.1%})" for v in counts.values], textposition="outside",
                 cliponaxis=False, hovertemplate="%{y}: %{x:,}<extra></extra>"))
             fig.update_xaxes(range=[0, counts.max() * 1.3])
-            show_chart(style_fig(fig, "Cancellation distribution", 330, "Reservations", None, legend=False))
+            show_chart(style_fig(fig, "Distribusi pembatalan", 330, "Reservasi", None, legend=False))
         with right:
-            rooms_t = render_rate_chart(view, "room_type_reserved", "Cancellation rate by room type", "Room type", 330)
+            rooms_t = render_rate_chart(view, "room_type_reserved", "Tingkat pembatalan menurut tipe kamar", "Tipe kamar", 330)
         g = gap(rooms_t, "room_type_reserved")
         if g:
-            callout(f"Among room types with enough volume, cancellation ranges from {pct(g[3])} ({g[2]}) to {pct(g[1])} ({g[0]}). "
-                    f"The spread is {(g[1] - g[3]) * 100:.1f} percentage points. Compare it with the spreads for lead time and market segment "
-                    f"before prioritising room type, and check volume first, since small room types move the rate easily.",
-                    title="Reading")
+            callout(f"Di antara tipe kamar dengan volume cukup, pembatalan berkisar dari {pct(g[3])} ({g[2]}) hingga {pct(g[1])} ({g[0]}). "
+                    f"Selisihnya {(g[1] - g[3]) * 100:.1f} poin persentase. Bandingkan dengan selisih pada lead time dan segmen pasar "
+                    f"sebelum memprioritaskan tipe kamar, dan periksa volumenya terlebih dahulu karena tipe kamar kecil mudah menggeser tingkat pembatalan.",
+                    title="Pembacaan")
         left, right = st.columns(2)
         with left:
-            meal_t = render_rate_chart(view, "type_of_meal_plan", "Cancellation rate by meal plan", "Meal plan")
+            meal_t = render_rate_chart(view, "type_of_meal_plan", "Tingkat pembatalan menurut paket makan", "Paket makan")
         with right:
-            park_t = render_rate_chart(view, "parking", "Cancellation rate by parking requirement", "Parking space")
+            park_t = render_rate_chart(view, "parking", "Tingkat pembatalan menurut kebutuhan parkir", "Tempat parkir")
         gm = gap(meal_t, "type_of_meal_plan")
         gp = gap(park_t, "parking")
         text = []
         if gm:
-            text.append(f"Meal plans range from {pct(gm[3])} ({gm[2]}) to {pct(gm[1])} ({gm[0]}).")
+            text.append(f"Paket makan berkisar dari {pct(gm[3])} ({gm[2]}) hingga {pct(gm[1])} ({gm[0]}).")
         if gp:
-            text.append(f"Parking is {gp[0].lower()} for the higher-rate group ({pct(gp[1])}) versus {pct(gp[3])} when it is {gp[2].lower()}. "
-                        f"A parking request may signal firmer travel plans, but the data cannot confirm that mechanism.")
+            text.append(f"Kelompok dengan tingkat lebih tinggi adalah parkir \"{gp[0].lower()}\" ({pct(gp[1])}), dibandingkan {pct(gp[3])} untuk parkir \"{gp[2].lower()}\". "
+                        f"Permintaan parkir bisa menandakan rencana perjalanan yang lebih pasti, tetapi data tidak dapat memastikan mekanisme tersebut.")
         if text:
-            callout(" ".join(text), title="Reading")
+            callout(" ".join(text), title="Pembacaan")
 
-    # ---- Customer & segment ----
+    # ---- Pelanggan & segmen ----
     with tabs[1]:
         left, right = st.columns(2)
         with left:
-            seg_t = render_rate_chart(view, "market_segment_type", "Cancellation rate by market segment", "Market segment")
+            seg_t = render_rate_chart(view, "market_segment_type", "Tingkat pembatalan menurut segmen pasar", "Segmen pasar")
         with right:
-            guest_t = render_rate_chart(view, "guest_type", "Cancellation rate by repeated guest status", "Guest type")
+            guest_t = render_rate_chart(view, "guest_type", "Tingkat pembatalan menurut status tamu berulang", "Jenis tamu")
         gs = gap(seg_t, "market_segment_type")
         gg = gap(guest_t, "guest_type")
         text = []
         if gs:
-            text.append(f"Segment is a strong separator: {gs[0]} cancels at {pct(gs[1])} while {gs[2]} cancels at {pct(gs[3])}. "
-                        f"Overall exposure therefore depends on both each segment's rate and its share of volume.")
+            text.append(f"Segmen adalah pembeda yang kuat: {gs[0]} dibatalkan {pct(gs[1])} sedangkan {gs[2]} dibatalkan {pct(gs[3])}. "
+                        f"Eksposur keseluruhan karenanya bergantung pada tingkat pembatalan tiap segmen sekaligus porsi volumenya.")
         if gg and len(guest_t) == 2:
-            text.append(f"{gg[0]}s cancel at {pct(gg[1])} versus {pct(gg[3])} for {gg[2].lower()}s; repeat stays are associated with lower cancellation, "
-                        f"and the repeated-guest group is small ({int(guest_t.set_index('guest_type').loc['Repeated guest', 'Reservations']) if 'Repeated guest' in set(guest_t['guest_type']) else 'n/a'} reservations), "
-                        f"so it contributes little to total cancellations.")
+            n_rep = int(guest_t.set_index("guest_type").loc["Tamu berulang", "Reservations"]) if "Tamu berulang" in set(guest_t["guest_type"]) else None
+            n_text = f"{n_rep:,} reservasi" if n_rep is not None else "tidak tersedia"
+            text.append(f"{gg[0]} membatalkan {pct(gg[1])} dibandingkan {pct(gg[3])} untuk {gg[2].lower()}; menginap berulang berasosiasi dengan "
+                        f"pembatalan yang lebih rendah, dan kelompok tamu berulang kecil ({n_text}), "
+                        f"sehingga kontribusinya terhadap total pembatalan kecil.")
         if text:
-            callout(" ".join(text), title="Reading")
-        req_t = render_rate_chart(view, "no_of_special_requests", "Cancellation rate by number of special requests",
-                                  "Special requests", 340)
+            callout(" ".join(text), title="Pembacaan")
+        req_t = render_rate_chart(view, "no_of_special_requests", "Tingkat pembatalan menurut jumlah permintaan khusus",
+                                  "Permintaan khusus", 340)
         gr = gap(req_t, "no_of_special_requests")
         if gr:
-            callout(f"Cancellation is {pct(gr[1])} at {gr[0]} special request(s) and {pct(gr[3])} at {gr[2]}. Guests who specify "
-                    f"requests may be more committed, so the count could serve as an early engagement signal in monitoring. "
-                    f"A request reflects booking behaviour; it is not a lever the hotel can assume will reduce cancellation.",
-                    title="Reading")
+            callout(f"Pembatalan sebesar {pct(gr[1])} pada {gr[0]} permintaan khusus dan {pct(gr[3])} pada {gr[2]} permintaan khusus. "
+                    f"Tamu yang mencantumkan permintaan mungkin lebih berkomitmen, sehingga jumlah permintaan dapat menjadi sinyal "
+                    f"keterlibatan dini dalam pemantauan. Permintaan mencerminkan perilaku pemesanan; ini bukan tuas yang pasti "
+                    f"menurunkan pembatalan.",
+                    title="Pembacaan")
 
-    # ---- Lead time & price ----
+    # ---- Lead time & harga ----
     with tabs[2]:
         left, right = st.columns(2)
         with left:
-            lead_t = render_rate_chart(view, "lead_band", "Cancellation rate by lead time", "Lead time")
+            lead_t = render_rate_chart(view, "lead_band", "Tingkat pembatalan menurut lead time", "Lead time")
         with right:
             fig = go.Figure()
             for status in ["Not Canceled", "Canceled"]:
                 sub = view[view["booking_status"] == status]
-                fig.add_histogram(x=sub["lead_time"], name=status, histnorm="percent", xbins=dict(size=15),
+                fig.add_histogram(x=sub["lead_time"], name=STATUS_ID[status], histnorm="percent", xbins=dict(size=15),
                                   marker_color=STATUS_COLORS[status], opacity=0.65,
-                                  hovertemplate="Lead time %{x} days<br>%{y:.1f}% of group<extra></extra>")
+                                  hovertemplate="Lead time %{x} hari<br>%{y:.1f}% dari kelompok<extra></extra>")
             fig.update_layout(barmode="overlay")
             fig.update_yaxes(ticksuffix="%")
-            show_chart(style_fig(fig, "Lead time distribution by booking status", 360, "Lead time (days)", "Share of group"))
+            show_chart(style_fig(fig, "Distribusi lead time menurut status reservasi", 360, "Lead time (hari)", "Porsi kelompok"))
         if len(lead_t) >= 2:
             first, last = lead_t.iloc[0], lead_t.iloc[-1]
             m1 = view.loc[view["_canceled"] == 1, "lead_time"].median()
             m0 = view.loc[view["_canceled"] == 0, "lead_time"].median()
-            callout(f"The rate moves from {pct(first['Rate'])} ({first['lead_band']}) to {pct(last['Rate'])} ({last['lead_band']}). "
-                    f"Canceled reservations have a median lead time of {m1:.0f} days against {m0:.0f} days for the rest. "
-                    f"Longer horizons leave more time for plans to change, which makes lead time a candidate signal for "
-                    f"prioritising which bookings to watch; this is an interpretation, not something the data prove.", title="Reading")
+            callout(f"Tingkat pembatalan bergerak dari {pct(first['Rate'])} ({first['lead_band']}) menjadi {pct(last['Rate'])} ({last['lead_band']}). "
+                    f"Reservasi yang dibatalkan memiliki median lead time {m1:.0f} hari dibandingkan {m0:.0f} hari untuk sisanya. "
+                    f"Rentang waktu yang lebih panjang memberi lebih banyak ruang bagi rencana untuk berubah, sehingga lead time menjadi "
+                    f"kandidat sinyal untuk memprioritaskan reservasi yang perlu dipantau; ini adalah interpretasi, bukan sesuatu yang dibuktikan data.", title="Pembacaan")
 
         left, right = st.columns(2)
         with left:
             fig = go.Figure()
             for status in ["Not Canceled", "Canceled"]:
                 sub = view[view["booking_status"] == status]
-                fig.add_box(y=sub["avg_price_per_room"], name=status, marker_color=STATUS_COLORS[status],
+                fig.add_box(y=sub["avg_price_per_room"], name=STATUS_ID[status], marker_color=STATUS_COLORS[status],
                             boxpoints=False, hovertemplate="%{y:.2f}<extra></extra>")
-            show_chart(style_fig(fig, "Average room price by booking status", 380, None, "Average price per room", legend=False))
+            show_chart(style_fig(fig, "Harga rata-rata kamar menurut status reservasi", 380, None, "Harga rata-rata per kamar", legend=False))
         with right:
             pivot = view.pivot_table(index="market_segment_type", columns="lead_band", values="_canceled",
                                      aggfunc="mean", observed=False)
@@ -798,81 +803,84 @@ def page_eda(df: pd.DataFrame) -> None:
             fig = go.Figure(go.Heatmap(
                 z=pivot.values, x=[str(c) for c in pivot.columns], y=pivot.index.tolist(),
                 colorscale=[[0, "#FFFFFF"], [1, NAVY]], zmin=0, zmax=1, texttemplate="%{z:.0%}",
-                hoverongaps=False, colorbar=dict(title="Rate", tickformat=".0%"),
-                hovertemplate="%{y}, %{x}<br>Cancellation rate: %{z:.1%}<extra></extra>"))
-            show_chart(style_fig(fig, "Cancellation rate: segment by lead time", 380, "Lead time", None, legend=False))
+                hoverongaps=False, colorbar=dict(title="Tingkat", tickformat=".0%"),
+                hovertemplate="%{y}, %{x}<br>Tingkat pembatalan: %{z:.1%}<extra></extra>"))
+            show_chart(style_fig(fig, "Tingkat pembatalan: segmen menurut lead time", 380, "Lead time", None, legend=False))
         p1 = view.loc[view["_canceled"] == 1, "avg_price_per_room"].median()
         p0 = view.loc[view["_canceled"] == 0, "avg_price_per_room"].median()
-        callout(f"Median price is {p1:,.2f} for canceled and {p0:,.2f} for non-canceled reservations "
-                f"({(p1 / p0 - 1) * 100:+.1f}% relative difference). In the heatmap, read across a row to see the lead-time effect "
-                f"within a segment and down a column to see the segment effect within a lead-time band; if the pattern holds in "
-                f"each row, lead time is not merely a proxy for channel. Cells with fewer than {MIN_GROUP} reservations are blank.", title="Reading")
+        callout(f"Median harga adalah {p1:,.2f} untuk reservasi dibatalkan dan {p0:,.2f} untuk yang tidak dibatalkan "
+                f"(selisih relatif {(p1 / p0 - 1) * 100:+.1f}%). Pada peta panas, bacalah sepanjang baris untuk melihat efek lead time "
+                f"di dalam satu segmen, dan sepanjang kolom untuk melihat efek segmen di dalam satu rentang lead time; jika pola bertahan "
+                f"di setiap baris, lead time bukan sekadar pengganti saluran pemesanan. Sel dengan kurang dari {MIN_GROUP} reservasi dikosongkan.", title="Pembacaan")
 
-    # ---- Seasonality ----
+    # ---- Musiman ----
     with tabs[3]:
         monthly = view.groupby("year_month")["_canceled"].agg(Reservations="size", Rate="mean").reset_index()
         fig = make_subplots(specs=[[{"secondary_y": True}]])
-        fig.add_bar(x=monthly["year_month"], y=monthly["Reservations"], name="Reservations (left axis)",
+        fig.add_bar(x=monthly["year_month"], y=monthly["Reservations"], name="Reservasi (sumbu kiri)",
                     marker_color="#DCE4EE", secondary_y=False,
-                    hovertemplate="%{x}<br>Reservations: %{y:,}<extra></extra>")
-        fig.add_scatter(x=monthly["year_month"], y=monthly["Rate"] * 100, name="Cancellation rate (right axis)",
+                    hovertemplate="%{x}<br>Reservasi: %{y:,}<extra></extra>")
+        fig.add_scatter(x=monthly["year_month"], y=monthly["Rate"] * 100, name="Tingkat pembatalan (sumbu kanan)",
                         mode="lines+markers", line=dict(color=NAVY, width=2.5), secondary_y=True,
-                        hovertemplate="%{x}<br>Cancellation rate: %{y:.1f}%<extra></extra>")
-        fig.update_yaxes(title_text="Reservations", secondary_y=False, showgrid=False)
-        fig.update_yaxes(title_text="Cancellation rate", ticksuffix="%", secondary_y=True, rangemode="tozero",
+                        hovertemplate="%{x}<br>Tingkat pembatalan: %{y:.1f}%<extra></extra>")
+        fig.update_yaxes(title_text="Reservasi", secondary_y=False, showgrid=False)
+        fig.update_yaxes(title_text="Tingkat pembatalan", ticksuffix="%", secondary_y=True, rangemode="tozero",
                          gridcolor="#E8ECF1")
         fig.update_xaxes(type="category", tickangle=-45)
-        show_chart(style_fig(fig, "Monthly timeline of volume and cancellation rate", 400))
+        show_chart(style_fig(fig, "Linimasa bulanan volume dan tingkat pembatalan", 400))
 
         pivot = view.pivot_table(index="arrival_year", columns="arrival_month", values="_canceled", aggfunc="mean")
         counts = view.pivot_table(index="arrival_year", columns="arrival_month", values="_canceled", aggfunc="size")
         pivot = pivot.reindex(columns=range(1, 13)).where(counts.reindex(columns=range(1, 13)) >= MIN_GROUP)
+        zmax = float(np.nanmax(pivot.values)) if pivot.size and not np.all(np.isnan(pivot.values)) else 0.6
         fig = go.Figure(go.Heatmap(
             z=pivot.values, x=[calendar.month_abbr[m] for m in pivot.columns], y=[str(y) for y in pivot.index],
-            colorscale=[[0, "#FFFFFF"], [1, NAVY]], zmin=0, zmax=max(0.6, float(np.nanmax(pivot.values)) if pivot.size and not np.all(np.isnan(pivot.values)) else 0.6),
-            texttemplate="%{z:.0%}", hoverongaps=False, colorbar=dict(title="Rate", tickformat=".0%"),
-            hovertemplate="%{y} %{x}<br>Cancellation rate: %{z:.1%}<extra></extra>"))
-        show_chart(style_fig(fig, "Cancellation rate by arrival month and year", 260, None, None, legend=False))
+            colorscale=[[0, "#FFFFFF"], [1, NAVY]], zmin=0, zmax=max(0.6, zmax),
+            texttemplate="%{z:.0%}", hoverongaps=False, colorbar=dict(title="Tingkat", tickformat=".0%"),
+            hovertemplate="%{y} %{x}<br>Tingkat pembatalan: %{z:.1%}<extra></extra>"))
+        show_chart(style_fig(fig, "Tingkat pembatalan menurut bulan dan tahun kedatangan", 260, None, None, legend=False))
         if len(monthly) >= 2:
             peak = monthly.loc[monthly["Rate"].idxmax()]
             low = monthly.loc[monthly["Rate"].idxmin()]
-            callout(f"Monthly cancellation rates range from {pct(low['Rate'])} ({low['year_month']}) to {pct(peak['Rate'])} "
-                    f"({peak['year_month']}). Months with no cell had no arrivals or fewer than {MIN_GROUP}. Coverage is "
-                    f"incomplete in the first year and the whole period is under two years, so month-of-year effects are "
-                    f"confounded with year-level change. Treat any seasonal reading as provisional and avoid forecasting "
-                    f"a recurring seasonal cycle from this pattern alone.", "caution", "Reading with care")
+            callout(f"Tingkat pembatalan bulanan berkisar dari {pct(low['Rate'])} ({low['year_month']}) hingga {pct(peak['Rate'])} "
+                    f"({peak['year_month']}). Bulan tanpa sel berarti tidak ada kedatangan atau kurang dari {MIN_GROUP} reservasi. Cakupan "
+                    f"pada tahun pertama tidak lengkap dan seluruh periode kurang dari dua tahun, sehingga efek bulan dalam setahun "
+                    f"bercampur dengan perubahan antar tahun. Anggap pembacaan musiman bersifat sementara dan jangan memproyeksikan "
+                    f"siklus musiman berulang hanya dari pola ini.", "caution", "Dibaca dengan hati-hati")
 
-    # ---- Correlations ----
+    # ---- Korelasi ----
     with tabs[4]:
         numeric = [c for c in ["no_of_adults", "no_of_children", "no_of_weekend_nights", "no_of_week_nights",
                                "required_car_parking_space", "lead_time", "arrival_month", "repeated_guest",
                                "no_of_previous_cancellations", "no_of_previous_bookings_not_canceled",
                                "avg_price_per_room", "no_of_special_requests"] if c in view.columns]
+        target_label = "Dibatalkan (1/0)"
         corr_frame = view[numeric + ["_canceled"]].rename(columns={**{c: label_of(c) for c in numeric},
-                                                                   "_canceled": "Canceled (1/0)"})
+                                                                   "_canceled": target_label})
         corr_frame = corr_frame.loc[:, corr_frame.nunique() > 1]
         corr = corr_frame.corr()
         fig = go.Figure(go.Heatmap(
             z=corr.values, x=corr.columns, y=corr.columns, zmin=-1, zmax=1,
             colorscale=[[0, BLUE], [0.5, "#FFFFFF"], [1, RED]], texttemplate="%{z:.2f}", textfont=dict(size=10),
-            colorbar=dict(title="r"), hovertemplate="%{y} / %{x}<br>Pearson r: %{z:.2f}<extra></extra>"))
+            colorbar=dict(title="r"), hovertemplate="%{y} / %{x}<br>Korelasi Pearson: %{z:.2f}<extra></extra>"))
         fig.update_yaxes(autorange="reversed")
         fig.update_xaxes(tickangle=-40)
-        show_chart(style_fig(fig, "Pearson correlation matrix of numeric variables", 620, None, None, legend=False))
-        target = corr["Canceled (1/0)"].drop("Canceled (1/0)")
-        if not target.empty:
-            strongest = target.abs().sort_values(ascending=False).index[:2]
-            parts = ", ".join(f"{s} (r = {target[s]:+.2f})" for s in strongest)
-            callout(f"The numeric variables most linearly related to cancellation are {parts}. Correlations capture only "
-                    f"linear association; variables such as special requests and lead time also have non-linear patterns "
-                    f"visible in the earlier tabs. Correlation does not imply causation.", title="Reading")
+        show_chart(style_fig(fig, "Matriks korelasi Pearson variabel numerik", 620, None, None, legend=False))
+        if target_label in corr.columns:
+            target = corr[target_label].drop(target_label)
+            if not target.empty:
+                strongest = target.abs().sort_values(ascending=False).index[:2]
+                parts = ", ".join(f"{s} (r = {target[s]:+.2f})" for s in strongest)
+                callout(f"Variabel numerik yang paling berkorelasi linear dengan pembatalan adalah {parts}. Korelasi hanya menangkap "
+                        f"hubungan linear; variabel seperti permintaan khusus dan lead time juga memiliki pola non-linear "
+                        f"yang terlihat pada tab sebelumnya. Korelasi tidak menunjukkan sebab-akibat.", title="Pembacaan")
 
 
 # ============================================================
-# 9. PAGE: MODEL PERFORMANCE
+# 9. HALAMAN: PERFORMA MODEL
 # ============================================================
-METRICS = [("accuracy", "Accuracy"), ("sensitivity", "Sensitivity (Recall)"),
-           ("specificity", "Specificity"), ("roc_auc", "ROC-AUC")]
+METRICS = [("accuracy", "Akurasi"), ("sensitivity", "Sensitivitas (Recall)"),
+           ("specificity", "Spesifisitas"), ("roc_auc", "ROC-AUC")]
 
 
 def scorecard_html(perf: pd.DataFrame) -> str:
@@ -891,44 +899,45 @@ def scorecard_html(perf: pd.DataFrame) -> str:
 def page_models(summary: pd.DataFrame | None, holdout: pd.DataFrame | None, cv: pd.DataFrame | None,
                 meta: dict) -> None:
     page_header(
-        "Model Performance Comparison",
-        "Logistic Regression, Random Forest and XGBoost evaluated with repeated holdout and stratified "
-        "10-fold cross-validation. All figures are read directly from the supplied evaluation files.",
+        "Perbandingan Performa Model",
+        "Logistic Regression, Random Forest, dan XGBoost dievaluasi dengan repeated holdout dan "
+        "stratified 10-fold cross-validation. Seluruh angka dibaca langsung dari file evaluasi yang disediakan.",
     )
     required = {"model", "evaluation"} | {f"{m}_{s}" for m, _ in METRICS for s in ("mean", "std")}
     if summary is None or not required.issubset(summary.columns):
-        empty_state("model_comparison_summary.csv was not found or is missing expected columns. "
-                    "Place it in the same folder as app.py to enable this page.")
+        empty_state("File model_comparison_summary.csv tidak ditemukan atau kolomnya tidak sesuai. "
+                    "Letakkan file tersebut di folder yang sama dengan app.py untuk mengaktifkan halaman ini.")
         return
 
     protocols = summary["evaluation"].dropna().unique().tolist()
-    protocol = st.radio("Evaluation protocol", protocols, horizontal=True)
+    protocol = st.radio("Protokol evaluasi", protocols, horizontal=True)
     perf = summary[summary["evaluation"] == protocol].reset_index(drop=True)
     detail = cv if "fold" in protocol.lower() or "cv" in protocol.lower() else holdout
-    unit = "fold" if detail is cv else "repeat"
+    unit = "fold" if detail is cv else "ulangan"
 
     best_idx = perf["roc_auc_mean"].idxmax()
     best = perf.loc[best_idx]
     wins = sum(1 for m, _ in METRICS if perf[f"{m}_mean"].idxmax() == best_idx)
     n_runs = int(detail.groupby("model").size().max()) if detail is not None and "model" in detail else None
-    runs_text = f" Each model was evaluated over {n_runs} {unit}s." if n_runs else ""
+    runs_text = f" Setiap model dievaluasi pada {n_runs} {unit}." if n_runs else ""
 
-    callout(f"<b>{best['model']}</b> ranks first on ROC-AUC ({best['roc_auc_mean']:.4f} ± {best['roc_auc_std']:.4f}) "
-            f"and leads on {wins} of 4 metrics under {protocol}.{runs_text} Ranking is by mean ROC-AUC, a threshold-independent "
-            f"measure of how well a model ranks canceled reservations above non-canceled ones.",
-            "positive", "Best-performing model")
+    callout(f"<b>{best['model']}</b> menempati peringkat pertama pada ROC-AUC ({best['roc_auc_mean']:.4f} ± {best['roc_auc_std']:.4f}) "
+            f"dan unggul pada {wins} dari 4 metrik di bawah {protocol}.{runs_text} Peringkat ditentukan berdasarkan rata-rata ROC-AUC, "
+            f"ukuran yang tidak bergantung pada ambang klasifikasi tentang seberapa baik model mengurutkan reservasi yang dibatalkan "
+            f"di atas yang tidak dibatalkan.",
+            "positive", "Model berperforma terbaik")
     deployed = meta.get("best_model_name")
     if deployed:
         if deployed == best["model"]:
-            note(f"The deployed model in model_metadata.json ({deployed}) matches the top-ranked model in this evaluation.")
+            note(f"Model yang dipakai di model_metadata.json ({deployed}) sesuai dengan model peringkat teratas pada evaluasi ini.")
         else:
-            callout(f"The deployed model in model_metadata.json is {deployed}, which differs from the top-ranked model "
-                    f"in this evaluation ({best['model']}).", "caution")
+            callout(f"Model yang dipakai di model_metadata.json adalah {deployed}, berbeda dari model peringkat teratas "
+                    f"pada evaluasi ini ({best['model']}).", "caution")
 
-    section("Performance scorecard", "Mean ± standard deviation across resamples. Shaded cells mark the best model on each metric.")
+    section("Kartu skor performa", "Rata-rata ± simpangan baku antar ulangan. Sel berlatar menandai model terbaik pada tiap metrik.")
     st.markdown(scorecard_html(perf), unsafe_allow_html=True)
-    note("Sensitivity is the share of canceled reservations correctly identified (positive class: Canceled). "
-         "Specificity is the share of non-canceled reservations correctly identified.")
+    note("Sensitivitas adalah porsi reservasi yang dibatalkan dan berhasil dikenali (kelas positif: Canceled). "
+         "Spesifisitas adalah porsi reservasi yang tidak dibatalkan dan berhasil dikenali.")
 
     left, right = st.columns([1.25, 1])
     with left:
@@ -941,7 +950,7 @@ def page_models(summary: pd.DataFrame | None, holdout: pd.DataFrame | None, cv: 
                 error_y=dict(type="data", array=[r[f"{m}_std"] for m, _ in METRICS], thickness=1.5, width=4),
                 hovertemplate="<b>" + str(r["model"]) + "</b><br>%{x}: %{y:.4f}<extra></extra>")
         fig.update_yaxes(range=[0.5, 1.0], tickformat=".2f")
-        show_chart(style_fig(fig, "Mean performance by metric (error bars: ±1 SD)", 400, None, "Score"))
+        show_chart(style_fig(fig, "Rata-rata performa per metrik (batang galat: ±1 SD)", 400, None, "Skor"))
     with right:
         fig = go.Figure()
         for _, r in perf.iterrows():
@@ -949,29 +958,29 @@ def page_models(summary: pd.DataFrame | None, holdout: pd.DataFrame | None, cv: 
                 x=[r["specificity_mean"]], y=[r["sensitivity_mean"]], name=r["model"], mode="markers+text",
                 text=[r["model"]], textposition="top center",
                 marker=dict(size=16, color=MODEL_COLORS.get(r["model"], STEEL)),
-                hovertemplate="<b>" + str(r["model"]) + "</b><br>Specificity: %{x:.4f}<br>Sensitivity: %{y:.4f}<extra></extra>")
+                hovertemplate="<b>" + str(r["model"]) + "</b><br>Spesifisitas: %{x:.4f}<br>Sensitivitas: %{y:.4f}<extra></extra>")
         fig.update_xaxes(range=[0.85, 1.0], tickformat=".2f", showgrid=True, gridcolor="#E8ECF1")
         fig.update_yaxes(range=[0.55, 0.85], tickformat=".2f")
-        show_chart(style_fig(fig, "Sensitivity versus specificity", 400, "Specificity", "Sensitivity", legend=False))
+        show_chart(style_fig(fig, "Sensitivitas versus spesifisitas", 400, "Spesifisitas", "Sensitivitas", legend=False))
 
     gaps = (perf["specificity_mean"] - perf["sensitivity_mean"]).min()
     ranked = perf.sort_values("roc_auc_mean", ascending=False).reset_index(drop=True)
     margin = ranked.loc[0, "roc_auc_mean"] - ranked.loc[1, "roc_auc_mean"] if len(ranked) > 1 else 0
     max_sd = float(perf["roc_auc_std"].max())
-    sd_text = ("a margin larger than the largest resample-to-resample standard deviation (" + f"{max_sd:.4f}" + ")"
-               if margin > max_sd else "a margin within the range of resample-to-resample variation, so the ranking is less clear-cut")
-    sens_text = (f"For every model, specificity exceeds sensitivity (smallest gap {gaps:.3f}): the models are better at recognising "
-                 f"reservations that will be honoured than at catching every cancellation. "
-                 if gaps > 0 else "Specificity does not exceed sensitivity for every model. ")
-    callout(f"The top model leads the runner-up ({ranked.loc[1, 'model'] if len(ranked) > 1 else 'n/a'}) by {margin:.4f} ROC-AUC, "
-            f"{sd_text}. {sens_text}For cancellation management, sensitivity should be weighed against the cost of false alarms.",
-            title="Reading")
+    sd_text = (f"selisih yang lebih besar daripada simpangan baku antar ulangan terbesar ({max_sd:.4f})"
+               if margin > max_sd else "selisih yang masih dalam rentang variasi antar ulangan, sehingga peringkatnya kurang tegas")
+    sens_text = (f"Pada setiap model, spesifisitas lebih tinggi daripada sensitivitas (selisih terkecil {gaps:.3f}): model lebih baik "
+                 f"mengenali reservasi yang akan dipenuhi daripada menangkap setiap pembatalan. "
+                 if gaps > 0 else "Spesifisitas tidak lebih tinggi daripada sensitivitas pada setiap model. ")
+    callout(f"Model teratas unggul dari peringkat kedua ({ranked.loc[1, 'model'] if len(ranked) > 1 else 'n/a'}) sebesar {margin:.4f} ROC-AUC, "
+            f"{sd_text}. {sens_text}Untuk pengelolaan pembatalan, sensitivitas perlu ditimbang terhadap biaya alarm palsu.",
+            title="Pembacaan")
 
-    section("Stability across resamples", "Distribution of each model's score across individual repeats or folds.")
+    section("Stabilitas antar ulangan", "Sebaran skor tiap model pada setiap ulangan atau fold.")
     if detail is None or not {"model"}.issubset(detail.columns):
-        empty_state("The detail file for this protocol was not found, so resample-level results cannot be shown.")
+        empty_state("File detail untuk protokol ini tidak ditemukan, sehingga hasil per ulangan tidak dapat ditampilkan.")
     else:
-        metric_key = st.selectbox("Metric", [m for m, _ in METRICS], index=3, format_func=dict(METRICS).get)
+        metric_key = st.selectbox("Metrik", [m for m, _ in METRICS], index=3, format_func=dict(METRICS).get)
         left, right = st.columns([1.2, 1])
         with left:
             fig = go.Figure()
@@ -982,7 +991,7 @@ def page_models(summary: pd.DataFrame | None, holdout: pd.DataFrame | None, cv: 
                             line=dict(color=MODEL_COLORS.get(model_name, STEEL)),
                             fillcolor="rgba(0,0,0,0)",
                             hovertemplate=f"{model_name}<br>%{{y:.4f}}<extra></extra>")
-            show_chart(style_fig(fig, f"{dict(METRICS)[metric_key]} across {unit}s", 380, None,
+            show_chart(style_fig(fig, f"{dict(METRICS)[metric_key]} pada setiap {unit}", 380, None,
                                  dict(METRICS)[metric_key], legend=False))
         with right:
             fig = go.Figure()
@@ -993,32 +1002,35 @@ def page_models(summary: pd.DataFrame | None, holdout: pd.DataFrame | None, cv: 
                     marker=dict(size=12, symbol=symbol, color=BLUE if symbol == "circle" else ORANGE),
                     error_y=dict(type="data", array=sub[f"{metric_key}_std"], thickness=1.3, width=4),
                     hovertemplate="%{x}<br>" + proto + ": %{y:.4f}<extra></extra>")
-            show_chart(style_fig(fig, "Consistency across evaluation protocols", 380, None,
+            show_chart(style_fig(fig, "Konsistensi antar protokol evaluasi", 380, None,
                                  dict(METRICS)[metric_key]))
         spread = detail.groupby("model")[metric_key].agg(["mean", "std", "min", "max"])
-        callout("Models keep the same ROC-AUC ranking under both protocols, so the conclusion does not depend on one particular "
-                "evaluation scheme. Compare the box spread with the gaps between models to judge how stable each result is." if all(
-                    perf.sort_values("roc_auc_mean")["model"].tolist() ==
-                    summary[summary["evaluation"] == p].sort_values("roc_auc_mean")["model"].tolist()
-                    for p in protocols) else
-                "The model ranking differs between protocols; interpret the comparison with additional caution.",
-                title="Reading")
-        with st.expander("View resample-level results"):
+        same_rank = all(
+            perf.sort_values("roc_auc_mean")["model"].tolist() ==
+            summary[summary["evaluation"] == p].sort_values("roc_auc_mean")["model"].tolist()
+            for p in protocols)
+        callout("Model mempertahankan urutan ROC-AUC yang sama pada kedua protokol, sehingga kesimpulan tidak bergantung pada satu "
+                "skema evaluasi tertentu. Bandingkan lebar kotak dengan selisih antar model untuk menilai kestabilan setiap hasil."
+                if same_rank else
+                "Urutan model berbeda antar protokol; interpretasikan perbandingan ini dengan kehati-hatian tambahan.",
+                title="Pembacaan")
+        with st.expander("Lihat hasil per ulangan"):
             show_table(detail.round(4), hide_index=True)
-        with st.expander("Summary statistics of the selected metric"):
-            show_table(spread.round(4).reset_index().rename(columns={"model": "Model"}), hide_index=True)
+        with st.expander("Statistik ringkas metrik terpilih"):
+            show_table(spread.round(4).reset_index().rename(columns={"model": "Model", "mean": "Rata-rata", "std": "Simpangan baku",
+                                                                    "min": "Minimum", "max": "Maksimum"}), hide_index=True)
 
 
 # ============================================================
-# 10. PAGE: CANCELLATION DRIVERS
+# 10. HALAMAN: FAKTOR PEMBATALAN
 # ============================================================
 def page_drivers(df: pd.DataFrame, meta: dict) -> None:
     page_header(
-        "Cancellation Drivers",
-        "What is associated with cancellation. Descriptive associations come from the dataset itself; model-based "
-        "importance comes from the saved model. Neither establishes causality.",
+        "Faktor Pembatalan",
+        "Apa saja yang berasosiasi dengan pembatalan. Asosiasi deskriptif berasal dari dataset itu sendiri; kepentingan "
+        "berbasis model berasal dari model yang tersimpan. Keduanya tidak menunjukkan sebab-akibat.",
     )
-    tabs = st.tabs(["Descriptive associations", "Model-based importance"])
+    tabs = st.tabs(["Asosiasi deskriptif", "Kepentingan berbasis model"])
 
     candidates = [c for c in ["lead_time", "market_segment_type", "no_of_special_requests", "avg_price_per_room",
                               "repeated_guest", "arrival_year", "arrival_month", "no_of_previous_cancellations",
@@ -1026,10 +1038,11 @@ def page_drivers(df: pd.DataFrame, meta: dict) -> None:
                               "required_car_parking_space", "no_of_adults", "no_of_children",
                               "no_of_weekend_nights", "no_of_week_nights", "arrival_date"] if c in df.columns]
 
+    v_col = "Asosiasi (Cramér's V)"
     with tabs[0]:
-        section("Strength of association with cancellation",
-                "Cramér's V measures how strongly a variable is related to the outcome (0 = none, 1 = perfect), "
-                "and works for categorical and grouped numeric variables alike. Variables with many values are grouped into quintiles.")
+        section("Kekuatan asosiasi dengan pembatalan",
+                "Cramér's V mengukur seberapa kuat suatu variabel berhubungan dengan hasil (0 = tidak ada, 1 = sempurna), "
+                "dan berlaku untuk variabel kategorikal maupun numerik yang dikelompokkan. Variabel dengan banyak nilai dikelompokkan menjadi kuintil.")
         rows = []
         for feat in candidates:
             grouped = discretize(df[feat])
@@ -1037,40 +1050,39 @@ def page_drivers(df: pd.DataFrame, meta: dict) -> None:
             tmp = df.assign(_g=grouped)
             tbl = rate_table(tmp, "_g", MIN_GROUP)
             g = gap(tbl, "_g")
-            rows.append({"Variable": label_of(feat), "Association (Cramér's V)": v,
-                         "Highest-rate group": f"{g[0]} ({pct(g[1])})" if g else "—",
-                         "Lowest-rate group": f"{g[2]} ({pct(g[3])})" if g else "—"})
-        assoc = pd.DataFrame(rows).dropna(subset=["Association (Cramér's V)"]).sort_values(
-            "Association (Cramér's V)", ascending=False).reset_index(drop=True)
-        plot = assoc.sort_values("Association (Cramér's V)")
+            rows.append({"Variabel": label_of(feat), v_col: v,
+                         "Kelompok dengan tingkat tertinggi": f"{g[0]} ({pct(g[1])})" if g else "—",
+                         "Kelompok dengan tingkat terendah": f"{g[2]} ({pct(g[3])})" if g else "—"})
+        assoc = pd.DataFrame(rows).dropna(subset=[v_col]).sort_values(v_col, ascending=False).reset_index(drop=True)
+        plot = assoc.sort_values(v_col)
         fig = go.Figure(go.Bar(
-            x=plot["Association (Cramér's V)"], y=plot["Variable"], orientation="h",
+            x=plot[v_col], y=plot["Variabel"], orientation="h",
             marker_color=[NAVY if i >= len(plot) - 3 else STEEL for i in range(len(plot))],
-            text=[f"{v:.3f}" for v in plot["Association (Cramér's V)"]], textposition="outside", cliponaxis=False,
+            text=[f"{v:.3f}" for v in plot[v_col]], textposition="outside", cliponaxis=False,
             hovertemplate="%{y}: V = %{x:.3f}<extra></extra>"))
-        fig.update_xaxes(range=[0, plot["Association (Cramér's V)"].max() * 1.2])
-        show_chart(style_fig(fig, "Association with cancellation, strongest three highlighted",
+        fig.update_xaxes(range=[0, plot[v_col].max() * 1.2])
+        show_chart(style_fig(fig, "Asosiasi dengan pembatalan, tiga terkuat disorot",
                              max(420, 26 * len(plot) + 90), "Cramér's V", None, legend=False))
-        top3 = assoc["Variable"].head(3).tolist()
-        callout(f"The strongest associations are with <b>{top3[0]}</b>, <b>{top3[1]}</b> and <b>{top3[2]}</b>. "
-                f"Association strength shows how well a variable separates canceled from non-canceled reservations in this "
-                f"dataset; it does not show that changing the variable would change the outcome. Several variables are "
-                f"related to each other (for example, channel and lead time), so their individual associations overlap.",
-                title="Reading")
-        show_table(assoc.assign(**{"Association (Cramér's V)": assoc["Association (Cramér's V)"].round(3)}),
-                   hide_index=True)
-        note(f"Rate ranges use groups with at least {MIN_GROUP} reservations.")
+        top3 = assoc["Variabel"].head(3).tolist()
+        if len(top3) == 3:
+            callout(f"Asosiasi terkuat adalah dengan <b>{top3[0]}</b>, <b>{top3[1]}</b>, dan <b>{top3[2]}</b>. "
+                    f"Kekuatan asosiasi menunjukkan seberapa baik suatu variabel memisahkan reservasi yang dibatalkan dari yang tidak "
+                    f"dibatalkan dalam dataset ini; ini tidak menunjukkan bahwa mengubah variabel tersebut akan mengubah hasil. Beberapa variabel "
+                    f"saling berhubungan (misalnya saluran pemesanan dan lead time), sehingga asosiasi masing-masing saling tumpang tindih.",
+                    title="Pembacaan")
+        show_table(assoc.assign(**{v_col: assoc[v_col].round(3)}), hide_index=True)
+        note(f"Rentang tingkat pembatalan memakai kelompok dengan minimal {MIN_GROUP} reservasi.")
 
-        section("Examine one variable")
+        section("Telaah satu variabel")
         c1, c2 = st.columns([2, 1])
         with c1:
-            feat = st.selectbox("Variable", candidates, format_func=label_of,
+            feat = st.selectbox("Variabel", candidates, format_func=label_of,
                                 index=candidates.index("lead_time") if "lead_time" in candidates else 0)
         series = df[feat]
         grouped = None
         if pd.api.types.is_numeric_dtype(series) and series.nunique() > 12:
             with c2:
-                q = st.slider("Number of groups", 3, 10, 6)
+                q = st.slider("Jumlah kelompok", 3, 10, 6)
             grouped = quantile_groups(series, q)
         if grouped is None:
             grouped = series.astype(str) if not pd.api.types.is_numeric_dtype(series) else series
@@ -1080,41 +1092,42 @@ def page_drivers(df: pd.DataFrame, meta: dict) -> None:
             tbl = tbl.sort_values("_g").reset_index(drop=True)
         chart_tbl = tbl[tbl["Reservations"] >= MIN_GROUP]
         if chart_tbl.empty:
-            empty_state("No groups with enough reservations to chart this variable.")
+            empty_state("Tidak ada kelompok dengan jumlah reservasi yang cukup untuk menampilkan variabel ini.")
         else:
-            show_chart(rate_chart(chart_tbl, "_g", f"Cancellation rate by {label_of(feat).lower()}",
+            show_chart(rate_chart(chart_tbl, "_g", f"Tingkat pembatalan menurut {label_of(feat).lower()}",
                                   label_of(feat), float(df["_canceled"].mean())))
-            show_table(tbl.rename(columns={"_g": label_of(feat), "Rate": "Cancellation rate"}).assign(
-                **{"Cancellation rate": lambda d: (d["Cancellation rate"] * 100).round(1).astype(str) + "%"}),
+            show_table(tbl.rename(columns={"_g": label_of(feat), "Reservations": "Reservasi", "Canceled": "Dibatalkan",
+                                           "Rate": "Tingkat pembatalan"}).assign(
+                **{"Tingkat pembatalan": lambda d: (d["Tingkat pembatalan"] * 100).round(1).astype(str) + "%"}),
                 hide_index=True)
-            note("Cancellation rate = canceled reservations divided by all reservations in the group. Ranges such as 12–30 are (lower, upper].")
+            note("Tingkat pembatalan = reservasi dibatalkan dibagi seluruh reservasi dalam kelompok. Rentang seperti 12–30 berarti (batas bawah, batas atas].")
 
     with tabs[1]:
-        section("Model-based feature importance",
-                "How the saved model uses its inputs. This is a property of the fitted model, not evidence of causal effect.")
+        section("Kepentingan fitur berbasis model",
+                "Bagaimana model yang tersimpan menggunakan inputnya. Ini adalah sifat model yang telah dilatih, bukan bukti efek sebab-akibat.")
         if not MODEL_PATH.exists():
-            callout("best_hotel_cancellation_model.joblib was not found next to app.py, so model-based importance cannot be shown. "
-                    "No importance values are estimated or substituted.", "caution", "Model file unavailable")
+            callout("File best_hotel_cancellation_model.joblib tidak ditemukan di samping app.py, sehingga kepentingan berbasis model tidak dapat ditampilkan. "
+                    "Tidak ada nilai kepentingan yang diperkirakan atau diganti.", "caution", "File model tidak tersedia")
             return
         try:
             model = load_model()
         except Exception as exc:
-            callout(f"The saved model could not be loaded ({html.escape(type(exc).__name__)}). Check that the scikit-learn version in "
-                    f"requirements.txt matches the version used to train it.", "alert", "Model could not be loaded")
+            callout(f"Model yang tersimpan tidak dapat dimuat ({html.escape(type(exc).__name__)}). Periksa apakah versi scikit-learn pada "
+                    f"requirements.txt sama dengan versi yang dipakai saat melatih model.", "alert", "Model tidak dapat dimuat")
             return
         result = extract_feature_importance(model)
         if result is None:
-            callout("The saved model does not expose feature importance scores (no importance or coefficient attribute was found). "
-                    "To avoid presenting unreliable values, none are shown. Use the descriptive associations instead.",
-                    "caution", "Feature importance not available")
+            callout("Model yang tersimpan tidak menyediakan skor kepentingan fitur (tidak ditemukan atribut kepentingan maupun koefisien). "
+                    "Agar tidak menampilkan nilai yang tidak andal, tidak ada yang ditampilkan. Gunakan asosiasi deskriptif sebagai gantinya.",
+                    "caution", "Kepentingan fitur tidak tersedia")
             return
         importance, method, aggregable = result
-        st.markdown(f'<div class="note">Source: {html.escape(method)} ({html.escape(str(meta.get("best_model_name", "deployed model")))}). '
-                    f'Scores are on the preprocessed feature scale.</div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="note">Sumber: {html.escape(method)} ({html.escape(str(meta.get("best_model_name", "model yang digunakan")))}). '
+                    f'Skor berada pada skala fitur hasil preprocessing.</div>', unsafe_allow_html=True)
         cat_feats = meta.get("raw_categorical_features", [])
         collapse = False
         if aggregable:
-            collapse = st.toggle("Combine one-hot columns into their original variable", value=True)
+            collapse = st.toggle("Gabungkan kolom one-hot menjadi variabel aslinya", value=True)
         shown = importance.copy()
         if collapse:
             def parent(name: str) -> str:
@@ -1126,7 +1139,7 @@ def page_drivers(df: pd.DataFrame, meta: dict) -> None:
             shown = shown.groupby("Feature", as_index=False)["Importance"].sum()
         shown = shown.sort_values("Importance", ascending=False)
         shown["Label"] = shown["Feature"].map(label_of)
-        top_n = st.slider("Features to display", 5, max(5, min(25, len(shown))), min(12, len(shown))) if len(shown) > 5 else len(shown)
+        top_n = st.slider("Jumlah fitur yang ditampilkan", 5, max(5, min(25, len(shown))), min(12, len(shown))) if len(shown) > 5 else len(shown)
         top = shown.head(top_n).sort_values("Importance")
         fig = go.Figure(go.Bar(
             x=top["Importance"], y=top["Label"], orientation="h",
@@ -1134,39 +1147,41 @@ def page_drivers(df: pd.DataFrame, meta: dict) -> None:
             text=[f"{v:.3f}" for v in top["Importance"]], textposition="outside", cliponaxis=False,
             hovertemplate="%{y}: %{x:.4f}<extra></extra>"))
         fig.update_xaxes(range=[0, top["Importance"].max() * 1.2])
-        show_chart(style_fig(fig, f"Top {top_n} model features", max(360, 28 * top_n + 90), "Importance score", None, legend=False))
+        show_chart(style_fig(fig, f"{top_n} fitur teratas model", max(360, 28 * top_n + 90), "Skor kepentingan", None, legend=False))
         lead_names = shown["Label"].head(3).tolist()
-        callout(f"The saved model relies most on <b>{', '.join(lead_names)}</b>. Importance describes how much the model uses a "
-                f"feature to separate classes; it does not say whether the feature raises or lowers cancellation risk, and correlated "
-                f"features can share or hide importance. Only the deployed model's artifact is available, so importance for the other "
-                f"two models is not shown.", title="Reading")
-        with st.expander("Compare with descriptive associations"):
-            note("Variables ranked highly in both views (for example lead time) have stronger evidence of being informative "
-                 "than variables that appear in only one.")
+        callout(f"Model yang tersimpan paling banyak bergantung pada <b>{', '.join(lead_names)}</b>. Kepentingan menggambarkan seberapa besar model memakai "
+                f"suatu fitur untuk memisahkan kelas; ini tidak menyatakan apakah fitur tersebut menaikkan atau menurunkan risiko pembatalan, dan fitur yang "
+                f"saling berkorelasi dapat berbagi atau menyembunyikan kepentingan. Hanya artefak model yang digunakan yang tersedia, sehingga kepentingan untuk "
+                f"dua model lainnya tidak ditampilkan.", title="Pembacaan")
+        with st.expander("Bandingkan dengan asosiasi deskriptif"):
+            note("Variabel yang berperingkat tinggi pada kedua tampilan (misalnya lead time) memiliki bukti yang lebih kuat sebagai informatif "
+                 "dibandingkan variabel yang hanya muncul pada salah satunya.")
 
 
 # ============================================================
-# 11. PAGE: PREDICTION CENTER
+# 11. HALAMAN: PUSAT PREDIKSI
 # ============================================================
 BINARY_YES_NO = {"required_car_parking_space", "repeated_guest"}
 SLIDER_FEATURES = {"lead_time", "no_of_special_requests"}
 FEATURE_HELP = {
-    "lead_time": "Days between booking date and arrival date.",
-    "avg_price_per_room": "Average price per room (currency as recorded in the dataset).",
-    "no_of_special_requests": "Number of special requests recorded for the reservation.",
-    "repeated_guest": "Whether the guest has stayed before.",
-    "required_car_parking_space": "Whether a parking space was requested.",
-    "no_of_previous_cancellations": "Earlier bookings this guest canceled.",
-    "no_of_previous_bookings_not_canceled": "Earlier bookings this guest did not cancel.",
+    "lead_time": "Jumlah hari antara tanggal pemesanan dan tanggal kedatangan.",
+    "avg_price_per_room": "Harga rata-rata per kamar (mata uang sesuai yang tercatat pada dataset).",
+    "no_of_special_requests": "Jumlah permintaan khusus yang tercatat pada reservasi.",
+    "repeated_guest": "Apakah tamu pernah menginap sebelumnya.",
+    "required_car_parking_space": "Apakah tamu meminta tempat parkir.",
+    "no_of_previous_cancellations": "Reservasi sebelumnya yang dibatalkan tamu ini.",
+    "no_of_previous_bookings_not_canceled": "Reservasi sebelumnya yang tidak dibatalkan tamu ini.",
 }
 FORM_GROUPS = [
-    ("Stay and guests", ["no_of_adults", "no_of_children", "no_of_weekend_nights", "no_of_week_nights",
-                         "required_car_parking_space"]),
-    ("Arrival timing", ["lead_time", "arrival_year", "arrival_month", "arrival_date"]),
-    ("Guest history", ["repeated_guest", "no_of_previous_cancellations", "no_of_previous_bookings_not_canceled"]),
-    ("Price and requests", ["avg_price_per_room", "no_of_special_requests"]),
-    ("Booking channel and product", ["market_segment_type", "room_type_reserved", "type_of_meal_plan"]),
+    ("Menginap dan tamu", ["no_of_adults", "no_of_children", "no_of_weekend_nights", "no_of_week_nights",
+                           "required_car_parking_space"]),
+    ("Waktu kedatangan", ["lead_time", "arrival_year", "arrival_month", "arrival_date"]),
+    ("Riwayat tamu", ["repeated_guest", "no_of_previous_cancellations", "no_of_previous_bookings_not_canceled"]),
+    ("Harga dan permintaan", ["avg_price_per_room", "no_of_special_requests"]),
+    ("Saluran pemesanan dan produk", ["market_segment_type", "room_type_reserved", "type_of_meal_plan"]),
 ]
+MONTH_ID = ["", "Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus",
+            "September", "Oktober", "November", "Desember"]
 
 
 def pred_widget(feature: str, meta: dict):
@@ -1189,13 +1204,13 @@ def pred_widget(feature: str, meta: dict):
     if feature == "arrival_month":
         months = list(range(lo, hi + 1))
         return st.selectbox(label, months, index=months.index(int(round(default))),
-                            format_func=lambda m: calendar.month_name[m], key=key)
+                            format_func=lambda m: MONTH_ID[m], key=key)
     if feature == "arrival_year":
         years = list(range(lo, hi + 1))
         return st.selectbox(label, years, index=years.index(int(round(default))), key=key)
     if feature in BINARY_YES_NO and lo == 0 and hi == 1:
         return st.selectbox(label, [0, 1], index=int(round(default)),
-                            format_func=lambda v: "Yes" if v else "No", key=key, help=help_text)
+                            format_func=lambda v: "Ya" if v else "Tidak", key=key, help=help_text)
     if feature in integers:
         value = int(np.clip(round(default), lo, hi))
         if feature in SLIDER_FEATURES:
@@ -1208,52 +1223,52 @@ def pred_widget(feature: str, meta: dict):
 def probability_panel(prob: float, threshold: float) -> None:
     canceled = prob >= threshold
     color = RED if canceled else GREEN
-    status = "Predicted: Canceled" if canceled else "Predicted: Not Canceled"
+    status = "Prediksi: Dibatalkan" if canceled else "Prediksi: Tidak Dibatalkan"
     st.markdown(
-        f'<div class="pcard"><div class="p-label">Estimated cancellation probability</div>'
+        f'<div class="pcard"><div class="p-label">Estimasi probabilitas pembatalan</div>'
         f'<div class="p-value" style="color:{color}">{prob:.1%}</div>'
         f'<div class="p-status" style="color:{color}">{status}</div>'
         f'<div class="pbar"><div class="pbar-fill" style="width:{prob * 100:.1f}%;background:{color}"></div>'
         f'<div class="pbar-thr" style="left:{threshold * 100:.0f}%"></div></div>'
-        f'<div class="pbar-scale"><span>0%</span><span>Classification threshold {threshold:.0%}</span><span>100%</span></div></div>',
+        f'<div class="pbar-scale"><span>0%</span><span>Ambang klasifikasi {threshold:.0%}</span><span>100%</span></div></div>',
         unsafe_allow_html=True,
     )
 
 
 def history_context(df: pd.DataFrame, values: dict) -> pd.DataFrame:
-    """Historical cancellation rates for groups matching the entered reservation."""
+    """Tingkat pembatalan historis untuk kelompok yang cocok dengan reservasi yang dimasukkan."""
     rows = []
 
     def add(name: str, shown: str, mask: pd.Series) -> None:
         n = int(mask.sum())
         if n >= MIN_GROUP:
-            rows.append({"Attribute": name, "This reservation": shown,
-                         "Historical cancellation rate": pct(df.loc[mask, "_canceled"].mean()),
-                         "Similar reservations": f"{n:,}"})
+            rows.append({"Atribut": name, "Reservasi ini": shown,
+                         "Tingkat pembatalan historis": pct(df.loc[mask, "_canceled"].mean()),
+                         "Reservasi serupa": f"{n:,}"})
 
     if "market_segment_type" in values:
-        add("Market segment", str(values["market_segment_type"]), df["market_segment_type"] == values["market_segment_type"])
+        add("Segmen pasar", str(values["market_segment_type"]), df["market_segment_type"] == values["market_segment_type"])
     if "lead_time" in values:
         band = pd.cut([values["lead_time"]], bins=LEAD_BINS, labels=LEAD_LABELS)[0]
-        add("Lead time band", str(band), df["lead_band"] == band)
+        add("Rentang lead time", str(band), df["lead_band"] == band)
     if "no_of_special_requests" in values:
-        add("Special requests", str(values["no_of_special_requests"]), df["no_of_special_requests"] == values["no_of_special_requests"])
+        add("Permintaan khusus", str(values["no_of_special_requests"]), df["no_of_special_requests"] == values["no_of_special_requests"])
     if "repeated_guest" in values:
-        add("Guest type", "Repeated guest" if values["repeated_guest"] else "New guest", df["repeated_guest"] == values["repeated_guest"])
+        add("Jenis tamu", "Tamu berulang" if values["repeated_guest"] else "Tamu baru", df["repeated_guest"] == values["repeated_guest"])
     if "room_type_reserved" in values:
-        add("Room type", str(values["room_type_reserved"]), df["room_type_reserved"] == values["room_type_reserved"])
+        add("Tipe kamar", str(values["room_type_reserved"]), df["room_type_reserved"] == values["room_type_reserved"])
     return pd.DataFrame(rows)
 
 
 def page_prediction(df: pd.DataFrame, meta: dict) -> None:
     page_header(
-        "Prediction Center",
-        "Enter the characteristics of a reservation to estimate its probability of cancellation with the saved model. "
-        "The output is a statistical estimate, not a certainty.",
+        "Pusat Prediksi",
+        "Masukkan karakteristik sebuah reservasi untuk memperkirakan probabilitas pembatalannya dengan model yang tersimpan. "
+        "Hasilnya adalah estimasi statistik, bukan kepastian.",
     )
     if not MODEL_PATH.exists() or not meta:
-        callout("The prediction model or its metadata could not be found. Place best_hotel_cancellation_model.joblib and "
-                "model_metadata.json in the same folder as app.py.", "alert", "Prediction unavailable")
+        callout("Model prediksi atau metadatanya tidak ditemukan. Letakkan best_hotel_cancellation_model.joblib dan "
+                "model_metadata.json di folder yang sama dengan app.py.", "alert", "Prediksi tidak tersedia")
         return
 
     numeric_features = meta.get("raw_numeric_features", [])
@@ -1263,7 +1278,7 @@ def page_prediction(df: pd.DataFrame, meta: dict) -> None:
     groups = [(name, [f for f in fs if f in all_features]) for name, fs in FORM_GROUPS]
     extra = [f for f in all_features if f not in grouped]
     if extra:
-        groups.append(("Other inputs", extra))
+        groups.append(("Input lainnya", extra))
 
     left, right = st.columns([1.35, 1], gap="large")
     collected: dict = {}
@@ -1279,21 +1294,21 @@ def page_prediction(df: pd.DataFrame, meta: dict) -> None:
                 for i, feat in enumerate(feats):
                     with cols[i % 2]:
                         collected[feat] = pred_widget(feat, meta)
-            submitted = st.form_submit_button("Generate prediction")
+            submitted = st.form_submit_button("Buat prediksi")
 
     with right:
         if not submitted:
-            empty_state("Complete the reservation details and select <b>Generate prediction</b>.<br>"
-                        "The estimated probability, predicted status and supporting context will appear here.")
+            empty_state("Lengkapi detail reservasi lalu pilih <b>Buat prediksi</b>.<br>"
+                        "Estimasi probabilitas, status prediksi, dan konteks pendukung akan muncul di sini.")
             return
 
-        # Same input structure as the original app: numeric features first, then categorical.
+        # Struktur input sama seperti aplikasi awal: fitur numerik lebih dulu, lalu kategorikal.
         values = {f: collected[f] for f in all_features if f in collected}
         if {"arrival_year", "arrival_month", "arrival_date"}.issubset(values):
             days = calendar.monthrange(int(values["arrival_year"]), int(values["arrival_month"]))[1]
             if values["arrival_date"] > days:
-                st.warning("The selected arrival day does not exist in that month. The model still computes a "
-                           "result, but check the date.")
+                st.warning("Tanggal kedatangan yang dipilih tidak ada pada bulan tersebut. Model tetap menghitung "
+                           "hasil, tetapi periksa kembali tanggalnya.")
         try:
             model = load_model()
             model_input = make_model_features(pd.DataFrame([values]))
@@ -1302,9 +1317,9 @@ def page_prediction(df: pd.DataFrame, meta: dict) -> None:
             idx = classes.index(1) if 1 in classes else (classes.index("Canceled") if "Canceled" in classes else 1)
             probability = float(proba[0, idx])
         except Exception as exc:
-            callout("The model could not process this input. Check that the library versions in requirements.txt match "
-                    "those used to train the model.", "alert", "Prediction failed")
-            with st.expander("Technical details"):
+            callout("Model tidak dapat memproses input ini. Periksa apakah versi pustaka pada requirements.txt sama dengan "
+                    "versi yang dipakai saat melatih model.", "alert", "Prediksi gagal")
+            with st.expander("Detail teknis"):
                 st.exception(exc)
             return
 
@@ -1313,65 +1328,67 @@ def page_prediction(df: pd.DataFrame, meta: dict) -> None:
         canceled = probability >= threshold
         close = abs(probability - threshold) <= 0.10
         explanation = (
-            f"The model estimates a <b>{probability:.1%}</b> chance that this reservation is canceled, "
-            f"{'at or above' if canceled else 'below'} the {threshold:.0%} threshold, so it is classified as "
-            f"<b>{'likely to be canceled' if canceled else 'likely not to be canceled'}</b>."
+            f"Model memperkirakan peluang <b>{probability:.1%}</b> bahwa reservasi ini dibatalkan, "
+            f"{'sama dengan atau di atas' if canceled else 'di bawah'} ambang {threshold:.0%}, sehingga diklasifikasikan sebagai "
+            f"<b>{'kemungkinan dibatalkan' if canceled else 'kemungkinan tidak dibatalkan'}</b>."
         )
         if close:
-            explanation += " The estimate is within 10 percentage points of the threshold, so the classification is less decisive."
-        callout(explanation, "alert" if canceled else "positive", "Interpretation")
+            explanation += " Estimasi ini berada dalam 10 poin persentase dari ambang, sehingga klasifikasinya kurang tegas."
+        callout(explanation, "alert" if canceled else "positive", "Interpretasi")
 
-    section("Historical context", "Cancellation rates in the dataset for reservations that share individual attributes with this one. "
-                                  "This is descriptive context, not an explanation of how the model reached its estimate.")
+    section("Konteks historis", "Tingkat pembatalan dalam dataset untuk reservasi yang memiliki satu atribut yang sama dengan reservasi ini. "
+                                "Ini adalah konteks deskriptif, bukan penjelasan tentang bagaimana model sampai pada estimasinya.")
     context = history_context(df, values)
     if context.empty:
-        empty_state("Not enough similar reservations in the dataset to provide context.")
+        empty_state("Reservasi serupa dalam dataset tidak cukup untuk memberikan konteks.")
     else:
         show_table(context, hide_index=True)
-    note(f"Model used: {html.escape(str(meta.get('best_model_name', 'saved model')))}. Predictions assume the new reservation resembles "
-         f"those in the training data (arrival years {int(meta.get('numeric_minmax', {}).get('arrival_year', {}).get('min', 0))}–"
-         f"{int(meta.get('numeric_minmax', {}).get('arrival_year', {}).get('max', 0))}).")
+    y_min = int(meta.get("numeric_minmax", {}).get("arrival_year", {}).get("min", 0))
+    y_max = int(meta.get("numeric_minmax", {}).get("arrival_year", {}).get("max", 0))
+    note(f"Model yang digunakan: {html.escape(str(meta.get('best_model_name', 'model tersimpan')))}. Prediksi mengasumsikan reservasi baru mirip "
+         f"dengan data pelatihan (tahun kedatangan {y_min}–{y_max}).")
 
 
 # ============================================================
-# 12. PAGE: DATASET EXPLORER
+# 12. HALAMAN: PENJELAJAH DATA
 # ============================================================
 def page_explorer(df: pd.DataFrame) -> None:
     page_header(
-        "Dataset Explorer",
-        "Search, filter and inspect the reservation records, variable definitions and descriptive statistics.",
+        "Penjelajah Data",
+        "Cari, saring, dan periksa catatan reservasi, definisi variabel, serta statistik deskriptif.",
     )
     display_cols = [c for c in df.columns if not c.startswith("_") and c not in {"lead_band", "year_month", "guest_type", "parking"}]
     raw = df[display_cols]
 
     c1, c2, c3, c4 = st.columns(4)
     with c1:
-        kpi("Rows", f"{len(raw):,}", "Reservation records", "navy")
+        kpi("Baris", f"{len(raw):,}", "Catatan reservasi", "navy")
     with c2:
-        kpi("Columns", f"{raw.shape[1]}", "Variables including the outcome", "navy")
+        kpi("Kolom", f"{raw.shape[1]}", "Variabel termasuk hasil", "navy")
     with c3:
-        kpi("Missing cells", f"{int(raw.isna().sum().sum()):,}", "Across all columns", "green" if raw.isna().sum().sum() == 0 else "orange")
+        kpi("Sel kosong", f"{int(raw.isna().sum().sum()):,}", "Pada seluruh kolom", "green" if raw.isna().sum().sum() == 0 else "orange")
     with c4:
-        kpi("Duplicate rows", f"{int(raw.duplicated().sum()):,}", "Fully identical records",
+        kpi("Baris duplikat", f"{int(raw.duplicated().sum()):,}", "Catatan yang identik sepenuhnya",
             "green" if raw.duplicated().sum() == 0 else "orange")
 
-    tabs = st.tabs(["Browse and filter", "Column information", "Descriptive statistics"])
+    tabs = st.tabs(["Telusuri dan saring", "Informasi kolom", "Statistik deskriptif"])
 
     with tabs[0]:
         f1, f2, f3 = st.columns(3)
         with f1:
-            search = st.text_input("Search booking ID", placeholder="e.g. INN00123")
-            statuses = st.multiselect("Booking status", ["Canceled", "Not Canceled"], default=["Canceled", "Not Canceled"])
+            search = st.text_input("Cari ID reservasi", placeholder="mis. INN00123")
+            statuses = st.multiselect("Status reservasi", ["Canceled", "Not Canceled"], default=["Canceled", "Not Canceled"],
+                                      format_func=lambda s: STATUS_ID[s])
         with f2:
             segs = sorted(df["market_segment_type"].unique().tolist())
-            sel_segs = st.multiselect("Market segment", segs, default=segs)
+            sel_segs = st.multiselect("Segmen pasar", segs, default=segs)
             years = sorted(df["arrival_year"].unique().tolist())
-            sel_years = st.multiselect("Arrival year", years, default=years)
+            sel_years = st.multiselect("Tahun kedatangan", years, default=years)
         with f3:
             lo, hi = int(df["lead_time"].min()), int(df["lead_time"].max())
-            lead_range = st.slider("Lead time (days)", lo, hi, (lo, hi))
+            lead_range = st.slider("Lead time (hari)", lo, hi, (lo, hi))
             plo, phi = float(df["avg_price_per_room"].min()), float(df["avg_price_per_room"].max())
-            price_range = st.slider("Average price per room", plo, phi, (plo, phi))
+            price_range = st.slider("Harga rata-rata per kamar", plo, phi, (plo, phi))
 
         mask = (df["booking_status"].isin(statuses) & df["market_segment_type"].isin(sel_segs)
                 & df["arrival_year"].isin(sel_years)
@@ -1383,62 +1400,63 @@ def page_explorer(df: pd.DataFrame) -> None:
         a, b = st.columns([3, 1])
         with a:
             if len(filtered):
-                st.markdown(f"**{len(filtered):,}** matching reservations, cancellation rate "
+                st.markdown(f"**{len(filtered):,}** reservasi cocok, tingkat pembatalan "
                             f"**{pct(df.loc[mask, '_canceled'].mean())}**.")
             else:
-                st.markdown("**0** matching reservations.")
+                st.markdown("**0** reservasi cocok.")
         with b:
-            rows = st.selectbox("Rows to preview", [50, 100, 250, 500], index=1)
+            rows = st.selectbox("Baris yang ditampilkan", [50, 100, 250, 500], index=1)
         if filtered.empty:
-            empty_state("No reservations match these filters. Widen the ranges or clear the search.")
+            empty_state("Tidak ada reservasi yang cocok dengan filter ini. Perluas rentang atau hapus kata pencarian.")
         else:
             show_table(filtered.head(rows), hide_index=True, height=420)
-            note(f"Showing the first {min(rows, len(filtered)):,} of {len(filtered):,} matching rows to keep the page responsive.")
+            note(f"Menampilkan {min(rows, len(filtered)):,} baris pertama dari {len(filtered):,} baris yang cocok agar halaman tetap responsif.")
 
     with tabs[1]:
         info = pd.DataFrame({
-            "Variable": display_cols,
-            "Description": [FEATURE_DESCRIPTIONS.get(c, "—") for c in display_cols],
-            "Type": [str(raw[c].dtype) for c in display_cols],
-            "Unique values": [int(raw[c].nunique()) for c in display_cols],
-            "Missing": [int(raw[c].isna().sum()) for c in display_cols],
-            "Range or most common": [
-                f"{raw[c].min():g} to {raw[c].max():g}" if pd.api.types.is_numeric_dtype(raw[c])
-                else (str(raw[c].mode().iat[0]) if raw[c].nunique() < len(raw) else "All distinct")
+            "Variabel": display_cols,
+            "Deskripsi": [FEATURE_DESCRIPTIONS.get(c, "—") for c in display_cols],
+            "Tipe": [str(raw[c].dtype) for c in display_cols],
+            "Nilai unik": [int(raw[c].nunique()) for c in display_cols],
+            "Kosong": [int(raw[c].isna().sum()) for c in display_cols],
+            "Rentang atau paling sering": [
+                f"{raw[c].min():g} sampai {raw[c].max():g}" if pd.api.types.is_numeric_dtype(raw[c])
+                else (str(raw[c].mode().iat[0]) if raw[c].nunique() < len(raw) else "Semua berbeda")
                 for c in display_cols],
         })
         show_table(info, hide_index=True)
 
     with tabs[2]:
         numeric_cols = [c for c in display_cols if pd.api.types.is_numeric_dtype(raw[c])]
-        st.markdown("**Numeric variables**")
-        show_table(raw[numeric_cols].describe().T.round(2).reset_index().rename(columns={"index": "Variable"}),
-                   hide_index=True)
+        st.markdown("**Variabel numerik**")
+        desc = raw[numeric_cols].describe().T.round(2).reset_index()
+        desc.columns = ["Variabel", "Jumlah", "Rata-rata", "Simpangan baku", "Minimum", "Q1 (25%)", "Median", "Q3 (75%)", "Maksimum"]
+        show_table(desc, hide_index=True)
         cat_cols = [c for c in display_cols if c not in numeric_cols and c != "booking_id"]
         if cat_cols:
-            choice = st.selectbox("Categorical variable", cat_cols, format_func=label_of)
-            counts = raw[choice].value_counts().rename_axis(label_of(choice)).reset_index(name="Reservations")
-            counts["Share"] = (counts["Reservations"] / len(raw) * 100).round(1).astype(str) + "%"
+            choice = st.selectbox("Variabel kategorikal", cat_cols, format_func=label_of)
+            counts = raw[choice].value_counts().rename_axis(label_of(choice)).reset_index(name="Reservasi")
+            counts["Porsi"] = (counts["Reservasi"] / len(raw) * 100).round(1).astype(str) + "%"
             show_table(counts, hide_index=True)
 
 
 # ============================================================
-# 13. PAGE: METHODOLOGY
+# 13. HALAMAN: METODOLOGI
 # ============================================================
 def page_methodology(df: pd.DataFrame, meta: dict, summary, holdout, cv) -> None:
     page_header(
-        "Methodology",
-        "How the analysis was built, using only what is documented in the supplied project files. "
-        "Details defined in the training notebook but absent from these files are flagged rather than assumed.",
+        "Metodologi",
+        "Bagaimana analisis ini dibangun, hanya dengan informasi yang terdokumentasi pada file proyek yang disediakan. "
+        "Rincian yang ditentukan di notebook pelatihan tetapi tidak ada pada file ini ditandai, bukan diasumsikan.",
     )
 
-    section("Analytical workflow")
+    section("Alur kerja analitik")
     steps = [
-        ("Data", "Cleaned reservation dataset with a binary outcome: Canceled or Not Canceled."),
-        ("Preprocessing", "Raw numeric and categorical inputs are passed to the saved pipeline's preprocessing step."),
-        ("Feature engineering", "Total nights, total guests and a cyclic encoding of arrival month are derived."),
-        ("Evaluation", "Repeated holdout and stratified 10-fold cross-validation for each model."),
-        ("Selection", "Best model chosen from the evaluation results and saved for deployment."),
+        ("Data", "Dataset reservasi yang sudah dibersihkan dengan hasil biner: Canceled atau Not Canceled."),
+        ("Preprocessing", "Input numerik dan kategorikal mentah diteruskan ke langkah preprocessing pada pipeline yang tersimpan."),
+        ("Rekayasa fitur", "Total malam, total tamu, dan pengodean siklik bulan kedatangan diturunkan."),
+        ("Evaluasi", "Repeated holdout dan stratified 10-fold cross-validation untuk setiap model."),
+        ("Pemilihan", "Model terbaik dipilih dari hasil evaluasi dan disimpan untuk digunakan."),
     ]
     cols = st.columns(len(steps))
     for i, (col, (title, text)) in enumerate(zip(cols, steps), start=1):
@@ -1448,65 +1466,68 @@ def page_methodology(df: pd.DataFrame, meta: dict, summary, holdout, cv) -> None
 
     section("Dataset")
     years = sorted(df["arrival_year"].unique().tolist()) if "arrival_year" in df else []
+    helper_cols = {"lead_band", "year_month", "guest_type", "parking"}
+    n_vars = df.shape[1] - sum(c.startswith("_") or c in helper_cols for c in df.columns)
+    n_missing = int(df.drop(columns=[c for c in df.columns if c.startswith("_")]).isna().sum().sum())
     st.markdown(
-        f"The dataset contains **{len(df):,} reservations** and **{df.shape[1] - sum(c.startswith('_') or c in {'lead_band', 'year_month', 'guest_type', 'parking'} for c in df.columns)} variables**. "
-        f"The outcome variable is `booking_status` (positive class: **{meta.get('positive_class', 'Canceled')}**). "
-        f"Arrivals span {', '.join(map(str, years))}, and the file contains "
-        f"{int(df.drop(columns=[c for c in df.columns if c.startswith('_')]).isna().sum().sum()):,} missing values.")
+        f"Dataset berisi **{len(df):,} reservasi** dan **{n_vars} variabel**. "
+        f"Variabel hasilnya adalah `booking_status` (kelas positif: **{meta.get('positive_class', 'Canceled')}**). "
+        f"Kedatangan mencakup tahun {', '.join(map(str, years))}, dan file ini memuat "
+        f"{n_missing:,} nilai kosong.")
 
-    section("Data preprocessing and features")
+    section("Preprocessing data dan fitur")
     num = meta.get("raw_numeric_features", [])
     cat = meta.get("raw_categorical_features", [])
-    st.markdown(f"**Raw numeric inputs ({len(num)}):** " + ", ".join(f"`{c}`" for c in num))
-    st.markdown(f"**Raw categorical inputs ({len(cat)}):** " + ", ".join(f"`{c}`" for c in cat))
-    st.markdown("**Derived features applied before the model** (implemented in `make_model_features`, unchanged from the original application):")
+    st.markdown(f"**Input numerik mentah ({len(num)}):** " + ", ".join(f"`{c}`" for c in num))
+    st.markdown(f"**Input kategorikal mentah ({len(cat)}):** " + ", ".join(f"`{c}`" for c in cat))
+    st.markdown("**Fitur turunan yang diterapkan sebelum model** (diimplementasikan pada `make_model_features`, tidak diubah dari aplikasi awal):")
     st.markdown(
-        "- `total_nights` = weekend nights + week nights\n"
-        "- `total_guests` = adults + children\n"
-        "- `arrival_month_sin` and `arrival_month_cos` = cyclic encoding of arrival month, `sin(2π(month−1)/12)` and `cos(2π(month−1)/12)`; the raw `arrival_month` is then dropped")
-    note("The exact scaling and encoding performed inside the saved pipeline's preprocessing step are defined in the training notebook, which was not part of the supplied files.")
+        "- `total_nights` = malam akhir pekan + malam hari kerja\n"
+        "- `total_guests` = dewasa + anak-anak\n"
+        "- `arrival_month_sin` dan `arrival_month_cos` = pengodean siklik bulan kedatangan, `sin(2π(bulan−1)/12)` dan `cos(2π(bulan−1)/12)`; kolom mentah `arrival_month` kemudian dihapus")
+    note("Proses penskalaan dan pengodean yang tepat di dalam langkah preprocessing pada pipeline tersimpan ditentukan di notebook pelatihan, yang tidak termasuk dalam file yang disediakan.")
     if MODEL_PATH.exists():
-        with st.expander("Saved pipeline structure"):
+        with st.expander("Struktur pipeline tersimpan"):
             try:
                 model = load_model()
                 if hasattr(model, "steps"):
-                    show_table(pd.DataFrame([{"Step": n, "Component": type(s).__name__} for n, s in model.steps]),
+                    show_table(pd.DataFrame([{"Langkah": n, "Komponen": type(s).__name__} for n, s in model.steps]),
                                hide_index=True)
                 else:
                     st.write(type(model).__name__)
             except Exception as exc:
-                st.write(f"The model could not be inspected ({type(exc).__name__}).")
+                st.write(f"Model tidak dapat diperiksa ({type(exc).__name__}).")
 
-    section("Model development and evaluation")
-    st.markdown("Three classifiers are compared: **Logistic Regression**, **Random Forest** and **XGBoost**. "
-                f"The model selected for deployment in the metadata is **{meta.get('best_model_name', 'not specified')}**. "
-                "Hyperparameters and tuning procedures are defined in the training notebook and are not reproduced here.")
+    section("Pengembangan dan evaluasi model")
+    st.markdown("Tiga pengklasifikasi dibandingkan: **Logistic Regression**, **Random Forest**, dan **XGBoost**. "
+                f"Model yang dipilih untuk digunakan pada metadata adalah **{meta.get('best_model_name', 'tidak ditentukan')}**. "
+                "Hyperparameter dan prosedur tuning ditentukan di notebook pelatihan dan tidak direproduksi di sini.")
     parts = []
     if holdout is not None and "model" in holdout:
-        parts.append(f"- **Repeated holdout:** {int(holdout.groupby('model').size().max())} repeated train-test evaluations per model.")
+        parts.append(f"- **Repeated holdout:** {int(holdout.groupby('model').size().max())} evaluasi latih-uji berulang per model.")
     if cv is not None and "model" in cv:
-        parts.append(f"- **Stratified 10-fold cross-validation:** {int(cv.groupby('model').size().max())} folds per model, preserving class proportions in each fold.")
+        parts.append(f"- **Stratified 10-fold cross-validation:** {int(cv.groupby('model').size().max())} fold per model, dengan proporsi kelas yang terjaga pada setiap fold.")
     if parts:
         st.markdown("\n".join(parts))
-    note("The proportion of data held out in each repeat is not recorded in the supplied files.")
+    note("Proporsi data yang disisihkan pada setiap ulangan tidak tercatat pada file yang disediakan.")
 
-    section("Evaluation metrics")
+    section("Metrik evaluasi")
     metric_rows = pd.DataFrame([
-        {"Metric": "Accuracy", "Definition": "Correct predictions ÷ all predictions", "Reads as": "Overall hit rate; can mask class imbalance"},
-        {"Metric": "Sensitivity (Recall)", "Definition": "True positives ÷ (true positives + false negatives)", "Reads as": "Share of actual cancellations the model catches"},
-        {"Metric": "Specificity", "Definition": "True negatives ÷ (true negatives + false positives)", "Reads as": "Share of honoured reservations correctly cleared"},
-        {"Metric": "ROC-AUC", "Definition": "Area under the ROC curve", "Reads as": "Probability that a random canceled booking is ranked above a random non-canceled one"},
+        {"Metrik": "Akurasi", "Definisi": "Prediksi benar ÷ seluruh prediksi", "Cara membaca": "Tingkat ketepatan keseluruhan; dapat menutupi ketidakseimbangan kelas"},
+        {"Metrik": "Sensitivitas (Recall)", "Definisi": "Positif benar ÷ (positif benar + negatif palsu)", "Cara membaca": "Porsi pembatalan sebenarnya yang berhasil ditangkap model"},
+        {"Metrik": "Spesifisitas", "Definisi": "Negatif benar ÷ (negatif benar + positif palsu)", "Cara membaca": "Porsi reservasi yang dipenuhi dan dikenali dengan benar"},
+        {"Metrik": "ROC-AUC", "Definisi": "Luas di bawah kurva ROC", "Cara membaca": "Peluang bahwa reservasi dibatalkan acak diurutkan di atas reservasi tidak dibatalkan acak"},
     ])
     show_table(metric_rows, hide_index=True)
 
-    section("Limitations")
-    callout("This dashboard reports statistical associations and model estimates. Patterns do not prove causal effects. "
-            "Evaluation uses resampling within the supplied data; performance on future bookings, other hotels or other periods "
-            "may differ. The data cover less than two calendar years, which limits conclusions about seasonality.", "caution")
+    section("Keterbatasan")
+    callout("Dasbor ini melaporkan asosiasi statistik dan estimasi model. Pola yang terlihat tidak membuktikan efek sebab-akibat. "
+            "Evaluasi memakai resampling di dalam data yang disediakan; performa pada reservasi masa depan, hotel lain, atau periode lain "
+            "bisa berbeda. Data mencakup kurang dari dua tahun kalender, sehingga membatasi kesimpulan tentang musiman.", "caution")
 
 
 # ============================================================
-# 14. APPLICATION SHELL
+# 14. KERANGKA APLIKASI
 # ============================================================
 def main() -> None:
     raw = load_data()
@@ -1517,41 +1538,41 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown('<div class="brand"><div class="brand-name">StayWise</div>'
-                    '<div class="brand-sub">Hotel cancellation analytics</div></div>', unsafe_allow_html=True)
-        page = st.radio("Navigation", PAGES, label_visibility="collapsed")
-        n_text = f"{len(raw):,} reservations" if raw is not None else "Dataset not loaded"
+                    '<div class="brand-sub">Analitik pembatalan hotel</div></div>', unsafe_allow_html=True)
+        page = st.radio("Navigasi", PAGES, label_visibility="collapsed")
+        n_text = f"{len(raw):,} reservasi" if raw is not None else "Dataset belum dimuat"
         st.markdown(
             f'<div class="side-note"><b>Dataset</b><br>{n_text}<br><br>'
-            f'<b>Deployed model</b><br>{html.escape(str(meta.get("best_model_name", "Not available")))}<br><br>'
-            f'Final project, Analisis Data Statistik</div>', unsafe_allow_html=True)
+            f'<b>Model yang digunakan</b><br>{html.escape(str(meta.get("best_model_name", "Tidak tersedia")))}<br><br>'
+            f'Proyek akhir, Analisis Data Statistik</div>', unsafe_allow_html=True)
 
     if raw is None:
-        callout("hotel_reservations_clean_dataset.csv was not found. Place it in the same folder as app.py and reload.",
-                "alert", "Dataset not found")
+        callout("File hotel_reservations_clean_dataset.csv tidak ditemukan. Letakkan di folder yang sama dengan app.py lalu muat ulang halaman.",
+                "alert", "Dataset tidak ditemukan")
         st.stop()
     if "booking_status" not in raw.columns:
-        callout("The dataset has no <code>booking_status</code> column, which this dashboard requires.", "alert", "Invalid dataset")
+        callout("Dataset tidak memiliki kolom <code>booking_status</code> yang dibutuhkan dasbor ini.", "alert", "Dataset tidak valid")
         st.stop()
 
     df = prepare_data(raw)
 
-    if page == "Executive Overview":
+    if page == "Ringkasan Eksekutif":
         page_overview(df, summary)
-    elif page == "Exploratory Analysis":
+    elif page == "Analisis Eksploratif":
         page_eda(df)
-    elif page == "Model Performance":
+    elif page == "Performa Model":
         page_models(summary, holdout, cv, meta)
-    elif page == "Cancellation Drivers":
+    elif page == "Faktor Pembatalan":
         page_drivers(df, meta)
-    elif page == "Prediction Center":
+    elif page == "Pusat Prediksi":
         page_prediction(df, meta)
-    elif page == "Dataset Explorer":
+    elif page == "Penjelajah Data":
         page_explorer(df)
     else:
         page_methodology(df, meta, summary, holdout, cv)
 
     st.markdown("<hr style='border:0;border-top:1px solid #D9E0E8;margin-top:3rem'>", unsafe_allow_html=True)
-    st.caption("StayWise: Hotel Reservation Cancellation Analytics. Findings describe associations in the supplied data and do not establish causality.")
+    st.caption("StayWise: Analitik Pembatalan Reservasi Hotel. Temuan menggambarkan asosiasi pada data yang disediakan dan tidak menunjukkan sebab-akibat.")
 
 
 main()
