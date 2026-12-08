@@ -39,7 +39,7 @@ HOLDOUT_PATH = APP_DIR / "repeated_holdout_detail.csv"
 CV_PATH = APP_DIR / "10_fold_cv_detail.csv"
 
 st.set_page_config(
-    page_title="StayWise | Analitik Pembatalan Hotel",
+    page_title="Analisis Data Statistik | Hotel Reservation Cancellation Analytics",
     layout="wide",
     initial_sidebar_state="expanded",
 )
