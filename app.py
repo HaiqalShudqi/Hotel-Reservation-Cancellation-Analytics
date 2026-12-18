@@ -18,11 +18,12 @@ ALL_MODELS_PATH = APP_DIR / "all_hotel_cancellation_models.joblib"
 META_PATH = APP_DIR / "model_metadata.json"
 DATA_PATH = APP_DIR / "hotel_reservations_clean_dataset.csv"
 
-st.set_page_config(page_title="Hotel Cancellation Insight", page_icon="🏨", layout="wide")
+st.set_page_config(page_title="Hotel Cancellation Insight", page_icon="◆", layout="wide", initial_sidebar_state="collapsed")
 
-NAVY, TEAL, CORAL, GOLD = "#0B2545", "#14B8A6", "#F43F5E", "#F5B841"
+NAVY, TEAL, CORAL, GOLD = "#6D5BF7", "#18B79A", "#FF5A7A", "#FFB547"   # brand violet, safe mint, risk rose, amber
+SKY = "#38BDF8"
 STATUS_COLORS = {"Not_Canceled": TEAL, "Canceled": CORAL}
-MODEL_COLORS = {"Logistic Regression": "#8B5CF6", "Random Forest": TEAL, "XGBoost": GOLD}
+MODEL_COLORS = {"Logistic Regression": SKY, "Random Forest": TEAL, "XGBoost": GOLD}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 METRICS = {"accuracy": "Accuracy", "sensitivity": "Sensitivity", "specificity": "Specificity", "roc_auc": "ROC AUC"}
 
@@ -51,82 +52,122 @@ def pretty_feature(name: str) -> str:
     return name.replace("_", " ").title()
 
 
-# ───────────────────────── Gaya (CSS) ─────────────────────────
-st.markdown(
-    f"""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;800&family=Inter:wght@400;500;600&display=swap');
-html, body, [class*="css"] {{ font-family: 'Inter', sans-serif; }}
-h1, h2, h3 {{ font-family: 'Playfair Display', serif !important; letter-spacing: -0.01em; }}
-.block-container {{ padding-top: 1.6rem; max-width: 1250px; }}
-.hero {{ background: linear-gradient(135deg, {NAVY} 0%, #134074 55%, #0E7C86 100%);
-  border-radius: 24px; padding: 2.4rem 2.6rem; color: #fff; position: relative; overflow: hidden;
-  box-shadow: 0 18px 40px rgba(11,37,69,.25); margin-bottom: 1.4rem; }}
-.hero:after {{ content: "🏨"; position: absolute; right: 2rem; top: .6rem; font-size: 7.5rem; opacity: .14; }}
-.hero h1 {{ color: #fff; font-size: 2.6rem; margin: 0 0 .4rem 0; line-height: 1.15; }}
-.hero p {{ color: #D6E4F0; font-size: 1.05rem; max-width: 760px; margin: 0; }}
-.pill {{ display: inline-block; padding: .22rem .8rem; border-radius: 999px; font-size: .78rem; font-weight: 600;
-  background: rgba(245,184,65,.2); color: {GOLD}; border: 1px solid rgba(245,184,65,.5); margin-bottom: .8rem; }}
-.kpi {{ border-radius: 18px; padding: 1.1rem 1.3rem; background: rgba(128,128,128,.08);
-  border: 1px solid rgba(128,128,128,.18); border-top: 5px solid var(--c); height: 100%;
-  transition: transform .2s, box-shadow .2s; }}
-.kpi:hover {{ transform: translateY(-4px); box-shadow: 0 10px 24px rgba(0,0,0,.12); }}
-.kpi .v {{ font-size: 2rem; font-weight: 700; font-family: 'Playfair Display', serif; line-height: 1.1; }}
-.kpi .l {{ font-size: .82rem; opacity: .75; text-transform: uppercase; letter-spacing: .06em; }}
-.kpi .s {{ font-size: .82rem; opacity: .7; margin-top: .25rem; }}
-.insight {{ border-radius: 18px; padding: 1.2rem 1.3rem; background: rgba(128,128,128,.07);
-  border: 1px solid rgba(128,128,128,.18); height: 100%; }}
-.insight .emoji {{ font-size: 1.8rem; }}
-.insight .big {{ font-size: 1.7rem; font-weight: 700; color: var(--c); font-family: 'Playfair Display', serif; }}
-.insight .t {{ font-weight: 600; margin: .2rem 0; }}
-.insight .d {{ font-size: .9rem; opacity: .8; }}
-.callout {{ border-left: 5px solid {GOLD}; background: rgba(245,184,65,.12); border-radius: 0 14px 14px 0;
-  padding: .9rem 1.2rem; margin: .6rem 0 1rem 0; }}
-.step {{ text-align: center; padding: 1rem .6rem; border-radius: 16px; background: rgba(128,128,128,.07);
-  border: 1px dashed rgba(128,128,128,.35); height: 100%; }}
-.step .n {{ width: 34px; height: 34px; line-height: 34px; border-radius: 50%; margin: 0 auto .4rem;
-  background: {TEAL}; color: #fff; font-weight: 700; }}
-.step .t {{ font-weight: 600; font-size: .95rem; }} .step .d {{ font-size: .8rem; opacity: .75; }}
-.verdict {{ border-radius: 18px; padding: 1rem 1.3rem; color: #fff; text-align: center; font-size: 1.15rem;
-  font-weight: 700; background: var(--c); box-shadow: 0 10px 24px rgba(0,0,0,.15); }}
-.verdict small {{ display: block; font-weight: 400; opacity: .92; font-size: .85rem; margin-top: .2rem; }}
-.modelcard {{ border-radius: 18px; padding: 1.1rem 1.2rem; border: 2px solid var(--c);
-  background: rgba(128,128,128,.06); height: 100%; }}
-.modelcard .crown {{ float: right; font-size: 1.4rem; }}
-section[data-testid="stSidebar"] > div {{ background: linear-gradient(180deg, {NAVY}, #0E3A5F); }}
-section[data-testid="stSidebar"] * {{ color: #E8F1F8 !important; }}
-div[data-testid="stTabs"] button {{ font-weight: 600; }}
-.chip {{ display:inline-block; margin:.2rem .3rem .2rem 0; padding:.35rem .8rem; border-radius:999px; font-size:.85rem;
-  border:1px solid var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }}
-.chip b {{ color: var(--c); }}
-.fade {{ animation: fadeUp .6s ease both; }}
-@keyframes fadeUp {{ from {{ opacity:0; transform: translateY(14px); }} to {{ opacity:1; transform:none; }} }}
-.hero {{ animation: fadeUp .7s ease both; background-size: 200% 200%; animation: fadeUp .7s ease both, drift 14s ease infinite; }}
-@keyframes drift {{ 0%,100% {{ background-position: 0% 50%; }} 50% {{ background-position: 100% 50%; }} }}
-.sub {{ opacity:.75; margin:-.4rem 0 1rem 0; }}
-</style>
-""",
-    unsafe_allow_html=True,
-)
+CSS = r"""
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
+:root{--brand:#6D5BF7;--safe:#18B79A;--risk:#FF5A7A;--amber:#FFB547;--line:rgba(128,128,128,.22);--soft:rgba(128,128,128,.07);}
+html,body,.stApp,[class*="css"],button,input,textarea,select{font-family:'Manrope',sans-serif;}
+h1,h2,h3,h4{font-family:'Fraunces',serif!important;letter-spacing:-.015em;font-weight:600!important;}
+h3{font-size:1.55rem!important;margin-top:1.4rem!important;}
+header[data-testid="stHeader"]{background:transparent;}
+#MainMenu,footer{visibility:hidden;}
+section[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data-testid="collapsedControl"]{display:none;}
+.block-container{max-width:1240px;padding-top:1.4rem;padding-bottom:3rem;animation:fadeUp .5s ease both;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+hr{border-color:var(--line)!important;}
+.mast{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem;}
+.brand{font-family:'Fraunces',serif;font-size:1.3rem;font-weight:600;display:flex;align-items:center;gap:.6rem;}
+.brand .dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--risk));box-shadow:0 0 0 4px rgba(109,91,247,.18);}
+.meta span{display:inline-block;font-size:.74rem;font-weight:700;padding:.3rem .75rem;border:1px solid var(--line);border-radius:999px;margin-left:.4rem;opacity:.85;}
+.sec{margin:1rem 0 1.3rem;}
+.eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--brand);}
+.ttl{font-family:'Fraunces',serif;font-size:2.5rem;line-height:1.08;font-weight:600;letter-spacing:-.02em;margin:.25rem 0 .4rem;}
+.lede{opacity:.68;max-width:780px;font-size:1.02rem;line-height:1.55;}
+.hero{display:flex;align-items:center;justify-content:space-between;gap:2rem;border-radius:28px;padding:2.9rem 3.1rem;color:#fff;margin:.4rem 0 1.6rem;position:relative;overflow:hidden;
+background:radial-gradient(520px 260px at 90% 0%,rgba(255,90,122,.5),transparent 60%),radial-gradient(560px 320px at 0% 100%,rgba(24,183,154,.32),transparent 60%),linear-gradient(120deg,#14102B 0%,#291A68 55%,#4630C2 100%);
+box-shadow:0 24px 60px rgba(41,26,104,.32);}
+.hero:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:linear-gradient(120deg,#000,transparent 70%);mask-image:linear-gradient(120deg,#000,transparent 70%);}
+.hero-l{position:relative;max-width:700px;}
+.eyebrow-w{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#FFD79A;margin-bottom:.9rem;}
+.hero .ht{font-family:'Fraunces',serif;color:#fff;font-size:3.2rem;line-height:1.06;font-weight:600;letter-spacing:-.025em;margin:0 0 1rem;}
+.hl{background:linear-gradient(90deg,#FFB547,#FF5A7A);-webkit-background-clip:text;background-clip:text;color:transparent;font-style:italic;}
+.hero p{color:rgba(255,255,255,.78);font-size:1.06rem;line-height:1.6;margin:0 0 1.3rem;max-width:620px;}
+.hchips span{display:inline-block;font-size:.76rem;font-weight:700;padding:.34rem .85rem;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);margin:0 .4rem .4rem 0;color:#fff;}
+.hero-r{position:relative;flex:none;}
+.ring{width:196px;height:196px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#FF5A7A calc(var(--p)*1%),rgba(255,255,255,.14) 0);box-shadow:0 0 60px rgba(255,90,122,.35);}
+.ringin{width:146px;height:146px;border-radius:50%;background:#1B1350;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;}
+.ringin b{font-family:'Fraunces',serif;font-size:2.7rem;font-weight:600;line-height:1;}
+.ringin span{font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7;margin-top:.3rem;}
+@media (max-width:900px){.hero{flex-direction:column;align-items:flex-start;padding:2rem 1.5rem;}.hero .ht{font-size:2.2rem;}.hero-r{display:none;}.ttl{font-size:1.9rem;}}
+.kpi{position:relative;border-radius:18px;padding:1.2rem 1.25rem 1.05rem;background:var(--soft);border:1px solid var(--line);height:100%;overflow:hidden;transition:transform .25s,box-shadow .25s,border-color .25s;}
+.kpi:before{content:"";position:absolute;left:1.25rem;top:0;width:34px;height:3px;border-radius:0 0 3px 3px;background:var(--c);}
+.kpi:hover{transform:translateY(-4px);box-shadow:0 14px 30px rgba(0,0,0,.12);border-color:var(--c);}
+.kpi .l{font-size:.68rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;opacity:.6;margin-top:.2rem;}
+.kpi .v{font-family:'Fraunces',serif;font-size:2.15rem;font-weight:600;line-height:1.1;margin:.3rem 0 .15rem;}
+.kpi .s{font-size:.8rem;opacity:.6;}
+.kpi svg{position:absolute;right:1rem;top:1.35rem;}
+.insight{min-height:205px;border-radius:18px;padding:1.25rem 1.3rem;background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--c);height:100%;}
+.insight .big{font-family:'Fraunces',serif;font-size:1.9rem;font-weight:600;color:var(--c);line-height:1.1;margin-bottom:.4rem;}
+.insight .t{font-weight:800;margin-bottom:.25rem;}
+.insight .d{font-size:.88rem;opacity:.72;line-height:1.5;}
+.callout{border-radius:14px;padding:.85rem 1.1rem;margin:.7rem 0 1.1rem;background:color-mix(in srgb,var(--amber) 11%,transparent);border:1px solid color-mix(in srgb,var(--amber) 38%,transparent);}
+.callout .lbl{display:block;font-size:.64rem;font-weight:800;letter-spacing:.17em;text-transform:uppercase;color:var(--amber);margin-bottom:.15rem;}
+.chip{display:inline-flex;align-items:center;margin:.22rem .35rem .22rem 0;padding:.38rem .85rem;border-radius:999px;font-size:.84rem;border:1px solid var(--line);background:var(--soft);}
+.chip:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:.5rem;}
+.chip b{color:var(--c);margin-left:.45rem;}
+.step{padding:1.1rem 1.05rem;border-radius:16px;border:1px solid var(--line);background:var(--soft);height:100%;}
+.step .n{font-family:'Fraunces',serif;font-size:2rem;font-weight:600;line-height:1;background:linear-gradient(120deg,var(--brand),var(--risk));-webkit-background-clip:text;background-clip:text;color:transparent;}
+.step .t{font-weight:800;margin-top:.45rem;}.step .d{font-size:.8rem;opacity:.65;}
+.verdict{border-radius:18px;padding:1.05rem 1.3rem;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);background:color-mix(in srgb,var(--c) 13%,transparent);border-left:6px solid var(--c);font-family:'Fraunces',serif;font-size:1.3rem;font-weight:600;}
+.verdict small{display:block;font-family:'Manrope',sans-serif;font-weight:500;font-size:.85rem;opacity:.75;margin-top:.2rem;}
+.modelcard{border-radius:18px;padding:1.15rem 1.25rem;border:1px solid var(--line);border-top:4px solid var(--c);background:var(--soft);height:100%;}
+.modelcard .crown:empty{display:none;}
+.modelcard h3{margin-top:.3rem!important;}
+.modelcard .crown{float:right;font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--c);border:1px solid var(--c);border-radius:999px;padding:.12rem .55rem;}
+[data-testid="stTab"] p{font-weight:700;}
+[data-testid="stTab"][aria-selected="true"] p{color:var(--brand)!important;}
+[data-testid="stTab"] > div[data-rac]{background:var(--brand)!important;background-color:var(--brand)!important;}
+.stButton>button,.stDownloadButton>button{border-radius:999px;font-weight:700;padding:.45rem 1.3rem;}
+button[kind="primary"],button[data-testid="stBaseButton-primary"]{background:linear-gradient(120deg,#6D5BF7,#A15CFF)!important;border:none!important;color:#fff!important;}
+[data-testid="stMetric"]{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:.85rem 1.05rem;}
+[data-testid="stExpander"]{border-radius:14px;border:1px solid var(--line);}
+[data-testid="stButtonGroup"] button{font-weight:700;border-radius:999px!important;border:1px solid var(--line)!important;margin-right:.3rem;padding:.35rem 1.1rem;}
+[data-testid="stButtonGroup"] button[aria-checked="true"]{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important;box-shadow:0 6px 16px rgba(109,91,247,.35);}
+[data-testid="stButtonGroup"] button[aria-checked="true"] *{color:#fff!important;}
+[data-testid="stAppDeployButton"],[data-testid="stToolbar"]{display:none!important;}
+.foot{text-align:center;opacity:.5;font-size:.8rem;margin-top:2rem;}
+"""
+st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
 
-def kpi(label, value, sub, color):
-    return (f'<div class="kpi" style="--c:{color}"><div class="l">{label}</div>'
-            f'<div class="v">{value}</div><div class="s">{sub}</div></div>')
+def spark(vals, color, w=96, h=34):
+    v = np.array(vals, dtype=float)
+    if len(v) < 2 or np.ptp(v) == 0:
+        return ""
+    x = np.linspace(2, w - 2, len(v))
+    y = h - 3 - (v - v.min()) / np.ptp(v) * (h - 8)
+    pts = " ".join(f"{p:.1f},{q:.1f}" for p, q in zip(x, y))
+    return (f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}"><polyline points="{pts}" fill="none" stroke="{color}" '
+            'stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>')
+
+
+def kpi(label, value, sub, color, spark_vals=None):
+    sp = spark(spark_vals, color) if spark_vals is not None else ""
+    return (f'<div class="kpi" style="--c:{color}"><div class="l">{label}</div><div class="v">{value}</div>'
+            f'<div class="s">{sub}</div>{sp}</div>')
 
 
 def insight(emoji, big, title, desc, color):
-    return (f'<div class="insight" style="--c:{color}"><div class="emoji">{emoji}</div>'
-            f'<div class="big">{big}</div><div class="t">{title}</div><div class="d">{desc}</div></div>')
+    big_html = f'<div class="big">{big}</div>' if big else ""
+    return (f'<div class="insight" style="--c:{color}">{big_html}<div class="t">{title}</div><div class="d">{desc}</div></div>')
 
 
 def callout(text):
-    st.markdown(f'<div class="callout">💡 {text}</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="callout"><span class="lbl">Takeaway</span>{text}</div>', unsafe_allow_html=True)
+
+
+def section(eyebrow, title, lede=""):
+    lede_html = f'<div class="lede">{lede}</div>' if lede else ""
+    st.markdown(f'<div class="sec"><div class="eyebrow">{eyebrow}</div><div class="ttl">{title}</div>{lede_html}</div>',
+                unsafe_allow_html=True)
 
 
 def style_fig(fig, height=420):
-    fig.update_layout(height=height, margin=dict(l=10, r=10, t=50, b=10), legend_title_text="",
-                      font=dict(family="Inter"))
+    fig.update_layout(height=height, margin=dict(l=8, r=8, t=56, b=8), legend_title_text="",
+                      font=dict(family="Manrope, sans-serif", size=13),
+                      title=dict(font=dict(family="Fraunces, serif", size=18), x=0, xanchor="left"),
+                      hoverlabel=dict(font_family="Manrope", bordercolor="rgba(0,0,0,0)"), barcornerradius=6)
+    fig.update_xaxes(showgrid=False, zeroline=False, linecolor="rgba(128,128,128,.3)")
+    fig.update_yaxes(gridcolor="rgba(128,128,128,.14)", zeroline=False)
     return fig
 
 
@@ -214,7 +255,7 @@ def oof_or_prompt():
         return compute_oof()
     st.info("This section uses **out-of-fold** predictions (5-fold CV) recomputed from your best model "
             "— so nothing leaks from the training data. One-time only, about 30 seconds to 1 minute.")
-    if st.button("⚙️ Compute now", type="primary"):
+    if st.button("Compute now", type="primary"):
         with st.spinner("Retraining 5 folds for out-of-fold predictions…"):
             compute_oof()
         st.session_state["oof_ready"] = True
@@ -240,43 +281,47 @@ best_name = meta["best_model_name"]
 summary = load_csv("model_comparison_summary.csv")
 overall_rate = df_all["canceled"].mean() * 100
 
-# ───────────────────────── Sidebar ─────────────────────────
-st.sidebar.markdown("## 🏨 Hotel Insight")
-st.sidebar.caption("Understand & predict booking cancellations")
-PAGES = ["🏠 Home", "🔍 Data Explorer", "🎯 Risk Segmentation", "🏆 Model Arena", "🔮 Prediction Simulator",
-         "📦 Batch Prediction", "💼 Business Value", "🧭 Insights & Actions"]
-page = st.sidebar.radio("Navigation", PAGES, label_visibility="collapsed")
-st.sidebar.markdown("---")
-st.sidebar.markdown(f"**Main model**  \n{best_name}")
+# ───────────────────────── Navigation ─────────────────────────
+PAGES = ["Overview", "Explore", "Segments", "Models", "Simulator", "Batch", "Value", "Insights"]
+auc = None
 if summary is not None:
     row = summary[(summary["model"] == best_name) & (summary["evaluation"] == "Stratified 10-Fold CV")]
     if len(row):
-        st.sidebar.markdown(f"**ROC AUC (10-Fold CV)**  \n{row['roc_auc_mean'].iloc[0]:.3f}")
-st.sidebar.markdown(f"**Data**  \n{len(df_all):,} reservations · 2017–2018")
-st.sidebar.caption("Statistical Data Analysis Final Project")
+        auc = float(row["roc_auc_mean"].iloc[0])
+auc_txt = f" · AUC {auc:.3f}" if auc else ""
+st.markdown(f'<div class="mast"><div class="brand"><span class="dot"></span>Hotel Cancellation Insight</div>'
+            f'<div class="meta"><span>{len(df_all):,} reservations</span><span>2017–2018</span><span>{best_name}{auc_txt}</span></div></div>',
+            unsafe_allow_html=True)
+_sel = st.segmented_control("Navigation", PAGES, default=PAGES[0], key="nav", label_visibility="collapsed")
+if _sel is None:
+    _sel = st.session_state.get("_last_nav", PAGES[0])
+st.session_state["_last_nav"] = _sel
+page = _sel
 
 # ═════════════════════════ 1. BERANDA ═════════════════════════
 if page == PAGES[0]:
     st.markdown(
-        f"""<div class="hero"><span class="pill">DATA STORY · MACHINE LEARNING</span>
-<h1>Out of 100 rooms booked, how many are actually filled?</h1>
-<p>About <b>{overall_rate:.0f} out of 100</b> reservations in this dataset end up canceled. Explore who cancels most
-often, when, and why — then try predicting the risk yourself.</p></div>""",
+        f"""<div class="hero"><div class="hero-l"><div class="eyebrow-w">Data story · Machine learning</div>
+<div class="ht">Out of 100 rooms booked, how many are <span class="hl">actually filled?</span></div>
+<p>About <b>{overall_rate:.0f} out of 100</b> reservations in this dataset end up canceled. Explore who cancels most often, when, and why, then try predicting the risk yourself.</p>
+<div class="hchips"><span>{len(df_all):,} reservations</span><span>2017–2018</span><span>{best_name}{auc_txt}</span></div></div>
+<div class="hero-r"><div class="ring" style="--p:{overall_rate:.1f}"><div class="ringin"><b>{overall_rate:.0f}%</b><span>canceled</span></div></div></div></div>""",
         unsafe_allow_html=True,
     )
     n, nc = len(df_all), int(df_all["canceled"].sum())
     c = st.columns(5)
+    mt = df_all.groupby(["arrival_year", "arrival_month"])["canceled"].agg(["size", "mean"])
     cards = [
-        ("Total reservations", f"{n:,}", "clean data rows", NAVY),
-        ("Canceled",  f"{nc:,}", "status Canceled", CORAL),
-        ("Fulfilled",  f"{n - nc:,}", "status Not_Canceled", TEAL),
-        ("Cancellation rate", f"{overall_rate:.1f}%", "overall average", GOLD),
-        ("Average lead time", f"{df_all['lead_time'].mean():.0f} days", f"median {df_all['lead_time'].median():.0f} days", "#8B5CF6"),
+        ("Total reservations", f"{n:,}", "clean data rows", NAVY, mt["size"].tolist()),
+        ("Canceled", f"{nc:,}", "status Canceled", CORAL, None),
+        ("Fulfilled", f"{n - nc:,}", "status Not_Canceled", TEAL, None),
+        ("Cancellation rate", f"{overall_rate:.1f}%", "monthly trend", GOLD, (mt["mean"] * 100).tolist()),
+        ("Average lead time", f"{df_all['lead_time'].mean():.0f} days", f"median {df_all['lead_time'].median():.0f} days", SKY, None),
     ]
-    for col, (l, v, s, clr) in zip(c, cards):
-        col.markdown(kpi(l, v, s, clr), unsafe_allow_html=True)
+    for col, (l, v, s_, clr, sp) in zip(c, cards):
+        col.markdown(kpi(l, v, s_, clr, sp), unsafe_allow_html=True)
 
-    st.markdown("### 📖 Four most interesting findings")
+    st.markdown("### Four most interesting findings")
     r_short = rate(df_all, df_all["lead_time"] <= 30)
     r_long = rate(df_all, df_all["lead_time"] > 180)
     r_req0 = rate(df_all, df_all["no_of_special_requests"] == 0)
@@ -285,16 +330,16 @@ often, when, and why — then try predicting the risk yourself.</p></div>""",
     r_rep = rate(df_all, df_all["repeated_guest"] == 1)
     r_new = rate(df_all, df_all["repeated_guest"] == 0)
     c = st.columns(4)
-    c[0].markdown(insight("⏳", f"{r_long:.0f}%", "Booked too far ahead",
+    c[0].markdown(insight("", f"{r_long:.0f}%", "Booked too far ahead",
                           f"Reservations with a lead time > 180 days are canceled {r_long:.0f}% of the time, vs {r_short:.0f}% when ≤ 30 days.", CORAL), unsafe_allow_html=True)
-    c[1].markdown(insight("📝", f"{r_req0:.0f}% → {r_req1:.0f}%", "Special requests = commitment",
+    c[1].markdown(insight("", f"{r_req0:.0f}% → {r_req1:.0f}%", "Special requests = commitment",
                           "Guests who include at least one special request cancel far less often.", TEAL), unsafe_allow_html=True)
-    c[2].markdown(insight("🌐", f"{seg_rate.idxmax()}", "Riskiest segment",
+    c[2].markdown(insight("", f"{seg_rate.idxmax()}", "Riskiest segment",
                           f"Cancellation rate {seg_rate.max():.0f}%; safest segment: {seg_rate.idxmin()} ({seg_rate.min():.0f}%).", GOLD), unsafe_allow_html=True)
-    c[3].markdown(insight("🔁", f"{r_rep:.1f}%", "Loyal guests almost never cancel",
-                          f"Repeat guests cancel {r_rep:.1f}%, while new guests cancel {r_new:.0f}%.", "#8B5CF6"), unsafe_allow_html=True)
+    c[3].markdown(insight("", f"{r_rep:.1f}%", "Loyal guests almost never cancel",
+                          f"Repeat guests cancel {r_rep:.1f}%, while new guests cancel {r_new:.0f}%.", SKY), unsafe_allow_html=True)
 
-    st.markdown("### ⚡ Spot a risky guest in 3 seconds")
+    st.markdown("### Spot a risky guest in 3 seconds")
     d0 = df_all
     sig = {
         "Lead time > 180 days": d0["lead_time"] > 180, "Lead time ≤ 7 days": d0["lead_time"] <= 7,
@@ -306,8 +351,8 @@ often, when, and why — then try predicting the risk yourself.</p></div>""",
         "Room price > 150": d0["avg_price_per_room"] > 150, "No meal plan selected": d0["type_of_meal_plan"] == "Not Selected",
     }
     sr = sorted(((k, rate(d0, m_)) for k, m_ in sig.items()), key=lambda x: -x[1])
-    red = "".join(f'<span class="chip" style="--c:{CORAL}">🔴 {k} <b>{v:.0f}%</b></span>' for k, v in sr[:5])
-    green = "".join(f'<span class="chip" style="--c:{TEAL}">🟢 {k} <b>{v:.0f}%</b></span>' for k, v in sr[::-1][:5])
+    red = "".join(f'<span class="chip" style="--c:{CORAL}">{k} <b>{v:.0f}%</b></span>' for k, v in sr[:5])
+    green = "".join(f'<span class="chip" style="--c:{TEAL}">{k} <b>{v:.0f}%</b></span>' for k, v in sr[::-1][:5])
     cc = st.columns(2)
     cc[0].markdown(f"**Warning signals** (number = % canceled)<br>{red}", unsafe_allow_html=True)
     cc[1].markdown(f"**Safe signals**<br>{green}", unsafe_allow_html=True)
@@ -325,7 +370,7 @@ often, when, and why — then try predicting the risk yourself.</p></div>""",
         t = df_all.groupby(["arrival_year", "arrival_month"]).agg(res=("canceled", "size"), rate=("canceled", "mean")).reset_index()
         t["label"] = t["arrival_month"].apply(lambda m: MONTHS[m - 1]) + " " + t["arrival_year"].astype(str)
         fig = go.Figure()
-        fig.add_bar(x=t["label"], y=t["res"], name="Reservations", marker_color="rgba(19,64,116,.45)")
+        fig.add_bar(x=t["label"], y=t["res"], name="Reservations", marker_color="rgba(109,91,247,.40)")
         fig.add_scatter(x=t["label"], y=t["rate"] * 100, name="Cancellation rate (%)", yaxis="y2",
                         mode="lines+markers", line=dict(color=CORAL, width=3))
         fig.update_layout(title="Booking pulse: volume vs cancellation rate",
@@ -333,18 +378,17 @@ often, when, and why — then try predicting the risk yourself.</p></div>""",
                           legend=dict(orientation="h", y=-0.25))
         st.plotly_chart(style_fig(fig, 380), width="stretch")
 
-    st.markdown("### 🛤️ Analysis journey")
+    st.markdown("### Analysis journey")
     steps = [("Data", "Cleaning & binary target"), ("EDA", "Patterns & correlations"), ("3 Model", "LogReg · RF · XGBoost"),
              ("Evaluation",  "Holdout & 10-Fold CV"), ("Dashboard", "Prediction simulator")]
     for col, (i, (t, d)) in zip(st.columns(5), enumerate(steps, 1)):
         col.markdown(f'<div class="step"><div class="n">{i}</div><div class="t">{t}</div><div class="d">{d}</div></div>', unsafe_allow_html=True)
-    st.info("👈 Use the sidebar menu to explore. Want to try right away? Open **🔮 Prediction Simulator**.")
+    st.info("Use the navigation bar above to explore. Want to try it right away? Open **Simulator**.")
 
 # ═════════════════════════ 2. JELAJAH DATA ═════════════════════════
 elif page == PAGES[1]:
-    st.markdown("# 🔍 Data Explorer")
-    st.caption("Set the filters, then browse the tabs below. All charts are interactive — hover or click the legend.")
-    with st.expander("🎛️ Data filters", expanded=False):
+    section("Explore", "Data Explorer", "Set the filters, then browse the tabs below. All charts are interactive: hover, zoom, or click the legend.")
+    with st.expander("Data filters", expanded=False):
         f1, f2, f3 = st.columns(3)
         years = f1.multiselect("Arrival year", sorted(df_all["arrival_year"].unique()), default=sorted(df_all["arrival_year"].unique()))
         segs = f2.multiselect("Market segment", sorted(df_all["market_segment_type"].unique()), default=sorted(df_all["market_segment_type"].unique()))
@@ -355,10 +399,10 @@ elif page == PAGES[1]:
         st.stop()
     m = st.columns(3)
     m[0].metric("Selected reservations", f"{len(df):,}")
-    m[1].metric("Cancellation rate", f"{df['canceled'].mean() * 100:.1f}%", f"{df['canceled'].mean() * 100 - overall_rate:+.1f} pt vs overall", delta_color="inverse")
+    m[1].metric("Cancellation rate", f"{df['canceled'].mean() * 100:.1f}%", f"{df['canceled'].mean() * 100 - overall_rate:+.1f} pt vs overall" if abs(df['canceled'].mean() * 100 - overall_rate) >= 0.05 else None, delta_color="inverse")
     m[2].metric("Average room price", f"{df['avg_price_per_room'].mean():.1f}")
 
-    t1, t2, t3, t4, t7, t5, t6 = st.tabs(["⏳ Lead Time", "💰 Price & Requests", "🗓️ Seasonality", "👥 Guest Profile", "🛌 Stay & History", "🔗 Correlation", "🗃️ Data"])
+    t1, t2, t3, t4, t7, t5, t6 = st.tabs(["Lead Time", "Price & Requests", "Seasonality", "Guest Profile", "Stay & History", "Correlation", "Data"])
 
     with t1:
         g = df.groupby("lead_bin", observed=True).agg(rate=("canceled", "mean"), n=("canceled", "size")).reset_index()
@@ -399,7 +443,7 @@ elif page == PAGES[1]:
         g = df.groupby("arrival_month").agg(rate=("canceled", "mean"), n=("canceled", "size")).reset_index()
         g["bulan"] = g["arrival_month"].apply(lambda x: MONTHS[x - 1])
         fig = go.Figure()
-        fig.add_bar(x=g["bulan"], y=g["n"], name="Reservations", marker_color="rgba(19,64,116,.4)")
+        fig.add_bar(x=g["bulan"], y=g["n"], name="Reservations", marker_color="rgba(109,91,247,.35)")
         fig.add_scatter(x=g["bulan"], y=g["rate"] * 100, name="Cancellation rate (%)", yaxis="y2", mode="lines+markers",
                         line=dict(color=CORAL, width=3), marker=dict(size=9))
         fig.update_layout(title="Busy season isn't always safe season", yaxis2=dict(overlaying="y", side="right", showgrid=False, ticksuffix="%"),
@@ -450,7 +494,7 @@ elif page == PAGES[1]:
         g = gg.groupby(["guests", "children"]).agg(rate=("canceled", "mean"), n=("canceled", "size")).reset_index()
         g["rate"] *= 100
         fig = px.bar(g, x="guests", y="rate", color="children", barmode="group", hover_data={"n": ":,"}, title="Party size",
-                     labels={"guests": "Number of guests", "rate": "Cancellation rate (%)"}, color_discrete_sequence=[GOLD, "#8B5CF6"])
+                     labels={"guests": "Number of guests", "rate": "Cancellation rate (%)"}, color_discrete_sequence=[GOLD, SKY])
         st.plotly_chart(style_fig(fig, 360), width="stretch")
         wk = df.assign(jenis=np.where(df["no_of_weekend_nights"] > 0, "Weekend stay", "Weekdays only")).groupby("jenis")["canceled"].mean().mul(100)
         callout(f"Weekend stay: <b>{wk.get('Weekend stay', float('nan')):.0f}%</b> canceled;  "
@@ -466,7 +510,7 @@ elif page == PAGES[1]:
                      color_continuous_midpoint=0, title="Correlation of each feature with cancellation")
         fig.update_layout(coloraxis_showscale=False)
         st.plotly_chart(style_fig(fig, 480), width="stretch")
-        fig = px.imshow(df[num].corr(), color_continuous_scale="RdBu_r", zmin=-1, zmax=1, aspect="auto", title="Full correlation matrix")
+        fig = px.imshow(df[num].corr(), color_continuous_scale=[NAVY, "#F5F3FF", CORAL], zmin=-1, zmax=1, aspect="auto", title="Full correlation matrix")
         st.plotly_chart(style_fig(fig, 600), width="stretch")
         st.caption("Correlation indicates association, not causation.")
 
@@ -474,12 +518,11 @@ elif page == PAGES[1]:
         q = st.text_input("Search Booking ID (e.g. INN00010)")
         view = df[df["booking_id"].str.contains(q, case=False)] if q else df
         st.dataframe(view.drop(columns=["lead_bin", "price_bin", "period", "canceled"]).head(1000), width="stretch", height=380)
-        st.download_button("⬇️ Download filtered data (CSV)", view.to_csv(index=False).encode("utf-8"), "hotel_filtered.csv", "text/csv")
+        st.download_button("Download filtered data (CSV)", view.to_csv(index=False).encode("utf-8"), "hotel_filtered.csv", "text/csv")
 
 # ═════════════════════════ 3. ARENA MODEL ═════════════════════════
 elif page == PAGES[2]:
-    st.markdown("# 🎯 Risk Segmentation")
-    st.markdown('<div class="sub">Who cancels most often? Combining guest profiles reveals patterns invisible from any single variable.</div>', unsafe_allow_html=True)
+    section("Segments", "Risk Segmentation", "Who cancels most often? Combining guest profiles reveals patterns invisible from any single variable.")
     d = df_all.copy()
     d["Lead"] = d["lead_bin"].astype(str)
     d["Requests"] = np.where(d["no_of_special_requests"] > 0, "Has special requests", "No requests")
@@ -492,16 +535,16 @@ elif page == PAGES[2]:
     prof["Profile"] = prof["market_segment_type"] + " · " + prof["Lead"] + " · " + prof["Requests"] + " · " + prof["Guest"]
     minn = st.slider("Minimum reservations per profile (to avoid misleading numbers)", 50, 1000, 300, 50)
     pf = prof[prof["n"] >= minn]
-    t1, t2, t3, t4 = st.tabs(["🚨 Risky & safe profiles", "🌳 Profile map", "📊 Risk concentration", "🧩 Persona builder"])
+    t1, t2, t3, t4 = st.tabs(["Risky & safe profiles", "Profile map", "Risk concentration", "Persona builder"])
     colcfg = {"rate": st.column_config.ProgressColumn("Cancel rate (%)", format="%.1f", min_value=0, max_value=100),
               "lift": st.column_config.NumberColumn("Lift", format="%.2fx", help="Profile rate ÷ average rate"),
               "n": st.column_config.NumberColumn("Reservations", format="%d"),
               "share": st.column_config.NumberColumn("% of all cancellations", format="%.1f%%")}
     with t1:
         a, b = st.columns(2)
-        a.markdown("#### 🔴 Most cancellation-prone")
+        a.markdown("#### Most cancellation-prone")
         a.dataframe(pf.sort_values("rate", ascending=False).head(10)[["Profile", "n", "rate", "lift", "share"]], column_config=colcfg, hide_index=True, width="stretch")
-        b.markdown("#### 🟢 Safest")
+        b.markdown("#### Safest")
         b.dataframe(pf.sort_values("rate").head(10)[["Profile", "n", "rate", "lift", "share"]], column_config=colcfg, hide_index=True, width="stretch")
         worst = pf.sort_values("rate", ascending=False).iloc[0]
         callout(f"Riskiest profile: <b>{worst['Profile']}</b> — <b>{worst['rate']:.0f}%</b> canceled ({worst['lift']:.1f}× average) across {int(worst['n']):,} reservations.")
@@ -517,7 +560,7 @@ elif page == PAGES[2]:
         pr["cum_can"] = pr["batal"].cumsum() / pr["batal"].sum() * 100
         fig = go.Figure()
         fig.add_scatter(x=[0] + pr["cum_res"].tolist(), y=[0] + pr["cum_can"].tolist(), fill="tozeroy", name="Profiles sorted from riskiest",
-                        line=dict(color=CORAL, width=3), fillcolor="rgba(244,63,94,.18)")
+                        line=dict(color=CORAL, width=3), fillcolor="rgba(255,90,122,.18)")
         fig.add_scatter(x=[0, 100], y=[0, 100], name="No segmentation", line=dict(color="gray", dash="dash"))
         fig.update_layout(title="Gain curve: how concentrated are cancellations?", xaxis_title="% of reservations (from riskiest profiles)",
                           yaxis_title="% of cancellations captured", legend=dict(orientation="h", y=-0.25))
@@ -543,8 +586,7 @@ elif page == PAGES[2]:
             k[2].markdown(kpi("Average price", f"{sub['avg_price_per_room'].mean():.0f}", f"median lead time {sub['lead_time'].median():.0f} days", NAVY), unsafe_allow_html=True)
 
 elif page == PAGES[3]:
-    st.markdown("# 🏆 Model Arena")
-    st.caption("Three algorithms, one dataset, one set of rules. Which one spots cancellations best?")
+    section("Models", "Model Arena", "Three algorithms, one dataset, one set of rules. Which one spots cancellations best?")
     if summary is None:
         st.warning("model_comparison_summary.csv is missing from the app folder.")
         st.stop()
@@ -554,7 +596,7 @@ elif page == PAGES[3]:
     cols = st.columns(len(s))
     for col, (name, r) in zip(cols, s.iterrows()):
         clr = MODEL_COLORS.get(name, NAVY)
-        crown = "👑" if name == winner else ""
+        crown = "Best" if name == winner else ""
         col.markdown(
             f'<div class="modelcard" style="--c:{clr}"><span class="crown">{crown}</span><h3 style="margin:0">{name}</h3>'
             f'<div style="font-size:2rem;font-weight:700;font-family:Playfair Display,serif">{r["roc_auc_mean"]:.3f}</div>'
@@ -585,7 +627,7 @@ elif page == PAGES[3]:
     callout(f"<b>{winner}</b> leads with ROC AUC {w['roc_auc_mean']:.3f} and sensitivity {w['sensitivity_mean']:.0%}: "
             f"out of 100 truly canceled reservations, about {w['sensitivity_mean'] * 100:.0f} are detected.")
 
-    st.markdown("### 🎻 How stable is each model?")
+    st.markdown("### How stable is each model?")
     det = load_csv("10_fold_cv_detail.csv") if method == "Stratified 10-Fold CV" else load_csv("repeated_holdout_detail.csv")
     if det is not None:
         mk = st.selectbox("Metric", list(METRICS), format_func=METRICS.get)
@@ -593,7 +635,7 @@ elif page == PAGES[3]:
         fig.update_layout(showlegend=False, xaxis_title="")
         st.plotly_chart(style_fig(fig, 400), width="stretch")
 
-    st.markdown("### 🧬 Which features matter most?")
+    st.markdown("### Which features matter most?")
     fi = load_csv("feature_importance.csv")
     if fi is not None:
         topn = st.slider("Show top N features", 5, 20, 10)
@@ -606,7 +648,7 @@ elif page == PAGES[3]:
         callout(f"Strongest feature: <b>{fi['Feature'].iloc[0]}</b> ({fi['importance'].iloc[0]:.0%} contribution). "
                 "Importance reflects predictive contribution, not causation.")
 
-    st.markdown("### 🎯 ROC, Precision-Recall & Threshold Curves")
+    st.markdown("### ROC, Precision-Recall & Threshold Curves")
     oof = oof_or_prompt()
     if oof is not None:
         y_ = df_all["canceled"].values
@@ -625,7 +667,7 @@ elif page == PAGES[3]:
             a, b = st.columns(2)
             fpr, tpr, _ = roc_curve(y_, oof)
             fig = go.Figure()
-            fig.add_scatter(x=fpr, y=tpr, name=f"AUC = {roc_auc_score(y_, oof):.3f}", line=dict(color=TEAL, width=3), fill="tozeroy", fillcolor="rgba(20,184,166,.15)")
+            fig.add_scatter(x=fpr, y=tpr, name=f"AUC = {roc_auc_score(y_, oof):.3f}", line=dict(color=TEAL, width=3), fill="tozeroy", fillcolor="rgba(24,183,154,.15)")
             fig.add_scatter(x=[1 - spec], y=[sens], mode="markers", name="Selected threshold", marker=dict(size=14, color=CORAL, line=dict(width=2, color="white")))
             fig.add_scatter(x=[0, 1], y=[0, 1], line=dict(dash="dash", color="gray"), name="Random")
             fig.update_layout(title="ROC Curve (out-of-fold)", xaxis_title="False Positive Rate", yaxis_title="True Positive Rate", legend=dict(orientation="h", y=-0.25))
@@ -641,14 +683,14 @@ elif page == PAGES[3]:
             q["bin"] = pd.qcut(q["p"], 10, duplicates="drop")
             cal = q.groupby("bin", observed=True).agg(pred=("p", "mean"), actual=("y", "mean")).reset_index()
             fig = go.Figure()
-            fig.add_scatter(x=cal["pred"], y=cal["actual"], mode="lines+markers", name="Model", line=dict(color="#8B5CF6", width=3), marker=dict(size=9))
+            fig.add_scatter(x=cal["pred"], y=cal["actual"], mode="lines+markers", name="Model", line=dict(color=SKY, width=3), marker=dict(size=9))
             fig.add_scatter(x=[0, 1], y=[0, 1], line=dict(dash="dash", color="gray"), name="Ideal calibration")
             fig.update_layout(title="Calibration: does '70%' really mean 70%?", xaxis_title="Predicted probability (mean per decile)", yaxis_title="Actual cancellation proportion")
             st.plotly_chart(style_fig(fig, 380), width="stretch")
         with r2:
             a, b = st.columns([1, 1.3])
             cm = pd.DataFrame([[tn, fp], [fn, tp]], index=["Actual: Not canceled", "Actual: Canceled"], columns=["Predicted: Not canceled", "Predicted: Canceled"])
-            fig = px.imshow(cm, text_auto=",d", color_continuous_scale=[[0, "rgba(20,184,166,.15)"], [1, TEAL]], title=f"Confusion matrix @ {th:.2f}")
+            fig = px.imshow(cm, text_auto=",d", color_continuous_scale=[[0, "rgba(24,183,154,.15)"], [1, TEAL]], title=f"Confusion matrix @ {th:.2f}")
             fig.update_layout(coloraxis_showscale=False)
             a.plotly_chart(style_fig(fig, 380), width="stretch")
             ts = np.linspace(0.05, 0.95, 91)
@@ -669,10 +711,10 @@ elif page == PAGES[3]:
     imgs = [("07_roc_curve_oof.png", "ROC Curve (out-of-fold)"), ("08_confusion_matrix_random_forest.png", "Confusion Matrix — Random Forest")]
     avail = [(APP_DIR / f, c) for f, c in imgs if (APP_DIR / f).exists()]
     if avail:
-        with st.expander("🖼️ Notebook gallery"):
+        with st.expander("Notebook gallery"):
             for col, (p, c) in zip(st.columns(len(avail)), avail):
                 col.image(str(p), caption=c)
-    with st.expander("📚 How to read the metrics (plain language)"):
+    with st.expander("How to read the metrics (plain language)"):
         st.markdown("""
 - **Sensitivity** — of all reservations that *truly canceled*, the percentage the model flagged.
 - **Specificity** — of all reservations that *did not cancel*, the percentage correctly recognized.
@@ -682,15 +724,14 @@ elif page == PAGES[3]:
 
 # ═════════════════════════ 4. SIMULATOR ═════════════════════════
 elif page == PAGES[4]:
-    st.markdown("# 🔮 Prediction Simulator")
-    st.caption("Build a reservation scenario and see its estimated cancellation risk instantly.")
+    section("Simulator", "Prediction Simulator", "Build a reservation scenario and see its estimated cancellation risk instantly.")
 
     PRESETS = {
         "Pick a quick scenario…": {},
-        "🧳 Last-minute backpacker (online)": dict(lead=5, seg="Online", adults=1, kids=0, wend=1, wk=1, price=70.0, req=0, rep=False, parking=False, meal="Not Selected", room="Room_Type 1"),
-        "💼 Business trip (corporate)": dict(lead=14, seg="Corporate", adults=1, kids=0, wend=0, wk=2, price=85.0, req=1, rep=True, parking=True, meal="Meal Plan 1", room="Room_Type 1"),
-        "👨‍👩‍👧 Family holiday booked far ahead": dict(lead=220, seg="Online", adults=2, kids=2, wend=2, wk=4, price=130.0, req=0, rep=False, parking=False, meal="Meal Plan 2", room="Room_Type 4"),
-        "💍 Romantic staycation": dict(lead=45, seg="Offline", adults=2, kids=0, wend=2, wk=0, price=110.0, req=3, rep=False, parking=True, meal="Meal Plan 1", room="Room_Type 1"),
+        "Last-minute backpacker (online)": dict(lead=5, seg="Online", adults=1, kids=0, wend=1, wk=1, price=70.0, req=0, rep=False, parking=False, meal="Not Selected", room="Room_Type 1"),
+        "Business trip (corporate)": dict(lead=14, seg="Corporate", adults=1, kids=0, wend=0, wk=2, price=85.0, req=1, rep=True, parking=True, meal="Meal Plan 1", room="Room_Type 1"),
+        "Family holiday booked far ahead": dict(lead=220, seg="Online", adults=2, kids=2, wend=2, wk=4, price=130.0, req=0, rep=False, parking=False, meal="Meal Plan 2", room="Room_Type 4"),
+        "Romantic staycation": dict(lead=45, seg="Offline", adults=2, kids=0, wend=2, wk=0, price=110.0, req=3, rep=False, parking=True, meal="Meal Plan 1", room="Room_Type 1"),
     }
     DEFAULTS = dict(lead=57, seg="Online", adults=2, kids=0, wend=1, wk=2, price=100.0, req=0, rep=False, parking=False,
                     meal="Meal Plan 1", room="Room_Type 1", prevc=0, prevok=0, year=2018, month=8, day=16)
@@ -701,11 +742,11 @@ elif page == PAGES[4]:
         for k, v in PRESETS[st.session_state["sim_preset"]].items():
             st.session_state[f"sim_{k}"] = v
 
-    st.selectbox("⚡ Quick start", list(PRESETS), key="sim_preset", on_change=apply_preset)
+    st.selectbox("Quick start", list(PRESETS), key="sim_preset", on_change=apply_preset)
     left, right = st.columns([1.15, 1])
     cat = meta["category_options"]
     with left:
-        t1, t2, t3, t4 = st.tabs(["🛏️ Booking", "📅 Arrival", "👥 Guests", "📜 History"])
+        t1, t2, t3, t4 = st.tabs(["Booking", "Arrival", "Guests", "History"])
         with t1:
             c1, c2 = st.columns(2)
             c1.selectbox("Market segment", cat["market_segment_type"], key="sim_seg")
@@ -776,13 +817,13 @@ elif page == PAGES[4]:
         fig = go.Figure(go.Indicator(mode="gauge+number", value=p * 100, number=dict(suffix="%", font=dict(size=46)),
                                      title=dict(text="Cancellation probability"),
                                      gauge=dict(axis=dict(range=[0, 100]), bar=dict(color=clr, thickness=0.3),
-                                                steps=[dict(range=[0, 30], color="rgba(20,184,166,.25)"), dict(range=[30, 50], color="rgba(245,184,65,.28)"),
-                                                       dict(range=[50, 100], color="rgba(244,63,94,.25)")],
+                                                steps=[dict(range=[0, 30], color="rgba(24,183,154,.25)"), dict(range=[30, 50], color="rgba(255,181,71,.28)"),
+                                                       dict(range=[50, 100], color="rgba(255,90,122,.25)")],
                                                 threshold=dict(line=dict(color="gray", width=4), value=50))))
         st.plotly_chart(style_fig(fig, 300), width="stretch")
         st.markdown(f'<div class="verdict" style="--c:{clr}">{head}<small>{sub}</small></div>', unsafe_allow_html=True)
 
-    st.markdown("### 🧪 What if…? (what-if analysis)")
+    st.markdown("### What if…? (what-if analysis)")
     wf = pd.DataFrame({"Scenario": list(scen), "Risk change (pts)": deltas}).sort_values("Risk change (pts)")
     wf["arah"] = np.where(wf["Risk change (pts)"] < 0, "Risk decreases", "Risk increases")
     fig = px.bar(wf, x="Risk change (pts)", y="Scenario", orientation="h", color="arah",
@@ -794,7 +835,7 @@ elif page == PAGES[4]:
         callout(f"Most effective change according to the model: <b>{best_s['Scenario']}</b> ({best_s['Risk change (pts)']:+.1f} pt).")
     st.caption("This is a simulation based on data patterns, not a guarantee of cause and effect. Classification threshold 0.50.")
 
-    st.markdown("### 🔬 Why this number? (contribution per factor)")
+    st.markdown("### Why this number? (contribution per factor)")
     ref = reference_row()
     ref["arrival_year"], ref["arrival_month"], ref["arrival_date"] = 2018, 8, 16
     groups = {
@@ -826,14 +867,13 @@ elif page == PAGES[4]:
 
 # ═════════════════════════ 6. PREDIKSI MASSAL ═════════════════════════
 elif page == PAGES[5]:
-    st.markdown("# 📦 Batch Prediction")
-    st.markdown('<div class="sub">Upload a list of reservations, get a risk score for each, then download the results.</div>', unsafe_allow_html=True)
+    section("Batch", "Batch Prediction", "Upload a list of reservations, get a risk score for each, then download the results.")
     cols_order = meta["raw_numeric_features"] + meta["raw_categorical_features"]
     tmpl = df_all.sample(8, random_state=7)[["booking_id"] + cols_order]
     c1, c2 = st.columns([2, 1])
     up = c1.file_uploader("Upload reservations CSV", type="csv", help="Required columns must match the template (booking_id optional).")
-    c2.download_button("⬇️ Download CSV template", tmpl.to_csv(index=False).encode("utf-8"), "reservation_template.csv", "text/csv")
-    use_demo = c2.button("🎲 Try with 500 sample records")
+    c2.download_button("Download CSV template", tmpl.to_csv(index=False).encode("utf-8"), "reservation_template.csv", "text/csv")
+    use_demo = c2.button("Try with 500 sample records")
     data = None
     if up is not None:
         data = pd.read_csv(up)
@@ -867,18 +907,17 @@ elif page == PAGES[5]:
         fig = px.pie(bc, names="Risk", values="Count", hole=0.55, color="Risk", color_discrete_map={"High": CORAL, "Medium": GOLD, "Low": TEAL}, title="Risk level composition")
         b.plotly_chart(style_fig(fig, 340), width="stretch")
         st.dataframe(out, column_config={"cancel_prob": st.column_config.ProgressColumn("Cancellation probability", format="%.2f", min_value=0, max_value=1)}, hide_index=True, width="stretch", height=380)
-        st.download_button("⬇️ Download predictions (CSV)", out.to_csv(index=False).encode("utf-8"), "prediction_results.csv", "text/csv", type="primary")
+        st.download_button("Download predictions (CSV)", out.to_csv(index=False).encode("utf-8"), "prediction_results.csv", "text/csv", type="primary")
 
 # ═════════════════════════ 7. NILAI BISNIS ═════════════════════════
 elif page == PAGES[6]:
-    st.markdown("# 💼 Business Value")
-    st.markdown('<div class="sub">How much would the hotel gain by acting (e.g. calling or requesting a deposit) on reservations flagged as risky?</div>', unsafe_allow_html=True)
+    section("Value", "Business Value", "How much would the hotel gain by acting (e.g. calling or requesting a deposit) on reservations flagged as risky?")
     oof = oof_or_prompt()
     if oof is None:
         st.stop()
     y_ = df_all["canceled"].values
     value = (df_all["avg_price_per_room"] * df_all["total_nights"].clip(lower=1)).values
-    st.markdown("#### 🎛️ Your assumptions")
+    st.markdown("#### Your assumptions")
     c = st.columns(4)
     cost = c[0].number_input("Intervention cost / reservation", 0.0, 200.0, 5.0, 1.0, help="E.g. staff cost to call or send a reminder.")
     succ = c[1].slider("Intervention success rate", 0, 100, 30, 5, format="%d%%", help="Share of would-be cancelers who are successfully retained.") / 100
@@ -908,7 +947,7 @@ elif page == PAGES[6]:
     wf.update_layout(title="From action to profit")
     a.plotly_chart(style_fig(wf, 400), width="stretch")
     fig = go.Figure()
-    fig.add_scatter(x=ts, y=nets, line=dict(color=GOLD, width=3), name="Net profit", fill="tozeroy", fillcolor="rgba(245,184,65,.15)")
+    fig.add_scatter(x=ts, y=nets, line=dict(color=GOLD, width=3), name="Net profit", fill="tozeroy", fillcolor="rgba(255,181,71,.15)")
     fig.add_scatter(x=[t_best], y=[nets.max()], mode="markers+text", text=[f"optimum {t_best:.2f}"], textposition="top center",
                     marker=dict(size=14, color=TEAL, line=dict(width=2, color="white")), name="Optimal threshold")
     fig.add_scatter(x=[th], y=[net(th)], mode="markers", marker=dict(size=12, color=CORAL), name="Your choice")
@@ -922,27 +961,26 @@ elif page == PAGES[6]:
 
 # ═════════════════════════ 8. INSIGHT & AKSI ═════════════════════════
 else:
-    st.markdown("# 🧭 Insights & Actions")
-    st.caption("From numbers to decisions: action hypotheses hotel management can test.")
+    section("Insights", "Insights & Actions", "From numbers to decisions: action hypotheses hotel management can test.")
     acts = [
-        ("⏳", "Manage long-lead reservations", f"Lead time > 180 days has a cancellation rate of {rate(df_all, df_all['lead_time'] > 180):.0f}%. Consider deposits, non-refundable rates, or reconfirmation as arrival approaches.", CORAL),
-        ("📝", "Encourage personalization", f"Guests with special requests cancel {rate(df_all, df_all['no_of_special_requests'] >= 1):.0f}% vs {rate(df_all, df_all['no_of_special_requests'] == 0):.0f}% without. Offer a preference form (floor, pillow, late check-in) at booking.", TEAL),
-        ("🌐", "Watch the online channel", f"Online segment cancels {rate(df_all, df_all['market_segment_type'] == 'Online'):.0f}%, Corporate only {rate(df_all, df_all['market_segment_type'] == 'Corporate'):.0f}%. Test different cancellation policies per channel.", GOLD),
-        ("🔁", "Nurture loyal guests", f"Repeat guests cancel {rate(df_all, df_all['repeated_guest'] == 1):.1f}%. A loyalty program can be the most stable source of occupancy.", "#8B5CF6"),
-        ("📈", "Measured overbooking", "Use the model's probabilities to decide how many buffer rooms to hold each day, instead of a fixed number.", NAVY),
-        ("📞", "Prioritize follow-up", "Reservations with probability ≥ 50% can get reminders or schedule-adjustment offers first.", "#0E7C86"),
+        ("", "Manage long-lead reservations", f"Lead time > 180 days has a cancellation rate of {rate(df_all, df_all['lead_time'] > 180):.0f}%. Consider deposits, non-refundable rates, or reconfirmation as arrival approaches.", CORAL),
+        ("", "Encourage personalization", f"Guests with special requests cancel {rate(df_all, df_all['no_of_special_requests'] >= 1):.0f}% vs {rate(df_all, df_all['no_of_special_requests'] == 0):.0f}% without. Offer a preference form (floor, pillow, late check-in) at booking.", TEAL),
+        ("", "Watch the online channel", f"Online segment cancels {rate(df_all, df_all['market_segment_type'] == 'Online'):.0f}%, Corporate only {rate(df_all, df_all['market_segment_type'] == 'Corporate'):.0f}%. Test different cancellation policies per channel.", GOLD),
+        ("", "Nurture loyal guests", f"Repeat guests cancel {rate(df_all, df_all['repeated_guest'] == 1):.1f}%. A loyalty program can be the most stable source of occupancy.", SKY),
+        ("", "Measured overbooking", "Use the model's probabilities to decide how many buffer rooms to hold each day, instead of a fixed number.", NAVY),
+        ("", "Prioritize follow-up", "Reservations with probability ≥ 50% can get reminders or schedule-adjustment offers first.", "#A78BFA"),
     ]
     for i in range(0, len(acts), 3):
         for col, (e, t, d, c) in zip(st.columns(3), acts[i:i + 3]):
             col.markdown(insight(e, "", t, d, c), unsafe_allow_html=True)
         st.markdown("&nbsp;")
-    st.markdown("### ⚠️ Important notes")
+    st.markdown("### Important notes")
     st.markdown("""
 - **Association ≠ causation.** Findings show patterns, not proof that changing one factor automatically reduces cancellations.
 - **Limited data scope**: 2017–2018 and a single dataset source; performance may differ at other hotels or in other periods.
 - **Baseline model.** No hyperparameter tuning was done; the 0.50 threshold can be adjusted to the cost of empty rooms vs. the cost of overbooking.
 - **Sensitivity vs. specificity** should be balanced according to the hotel's operational goals.""")
-    with st.expander("🗂️ Data dictionary"):
+    with st.expander("Data dictionary"):
         st.dataframe(pd.DataFrame([
             ("no_of_adults / no_of_children", "Number of adult / child guests"), ("no_of_weekend_nights / no_of_week_nights", "Weekend / weekday nights"),
             ("type_of_meal_plan", "Selected meal plan"), ("required_car_parking_space", "Requires parking (1 = yes)"),
@@ -952,9 +990,9 @@ else:
             ("no_of_previous_bookings_not_canceled", "Number of previous successful bookings"), ("avg_price_per_room", "Average room price per night"),
             ("no_of_special_requests", "Number of special requests"), ("booking_status", "Target: Canceled / Not_Canceled")],
             columns=["Column", "Meaning"]), hide_index=True, width="stretch")
-    with st.expander("📖 About the data"):
+    with st.expander("About the data"):
         st.markdown("""Dataset **Hotel Reservations Classification** (Kaggle). One row = one reservation. Target: `booking_status`
 (`Canceled` = 1, `Not_Canceled` = 0). Model: Logistic Regression, Random Forest, XGBoost, evaluated with Repeated Stratified Holdout (80:20 × 10) and Stratified 10-Fold CV.""")
 
 st.markdown("---")
-st.caption("🏨 Hotel Cancellation Insight · Statistical Data Analysis Final Project")
+st.markdown('<div class="foot">Hotel Cancellation Insight · Statistical Data Analysis Final Project</div>', unsafe_allow_html=True)
