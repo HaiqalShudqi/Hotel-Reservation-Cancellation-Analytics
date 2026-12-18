@@ -20,8 +20,28 @@ DATA_PATH = APP_DIR / "hotel_reservations_clean_dataset.csv"
 
 st.set_page_config(page_title="Hotel Cancellation Insight", page_icon="◆", layout="wide", initial_sidebar_state="collapsed")
 
-NAVY, TEAL, CORAL, GOLD = "#6D5BF7", "#18B79A", "#FF5A7A", "#FFB547"   # brand violet, safe mint, risk rose, amber
-SKY = "#38BDF8"
+PALETTES = {
+    "Sunset": dict(brand="#FF6B35", brand2="#E63B7A", safe="#12B8A6", risk="#E11D48", amber="#FFC53D", sky="#4DA3FF", extra="#A78BFA",
+                   hero="radial-gradient(520px 260px at 90% 0%,rgba(255,197,61,.28),transparent 60%),radial-gradient(560px 320px at 0% 100%,rgba(18,184,166,.28),transparent 60%),linear-gradient(120deg,#26073A 0%,#5E1A6B 45%,#B02A6B 80%,#F0603A 115%)",
+                   shadow="rgba(94,26,107,.35)", ring="#FFC53D", ringin="#2E0A40", hl1="#FFC53D", hl2="#FF7A45", ew="#FFD79A", rgb="255,107,53"),
+    "Ocean": dict(brand="#1677FF", brand2="#00B8D9", safe="#1FC58C", risk="#FF5C5C", amber="#FFC145", sky="#0EA5E9", extra="#A78BFA",
+                  hero="radial-gradient(520px 260px at 90% 0%,rgba(0,184,217,.5),transparent 60%),radial-gradient(560px 320px at 0% 100%,rgba(255,92,92,.25),transparent 60%),linear-gradient(120deg,#021A33 0%,#0A3D75 55%,#0F78C8 100%)",
+                  shadow="rgba(10,61,117,.35)", ring="#FFC145", ringin="#06264A", hl1="#7DE9F5", hl2="#FFC145", ew="#9BE7F2", rgb="22,119,255"),
+    "Emerald": dict(brand="#B07D1B", brand2="#E9C46A", safe="#2A9D8F", risk="#E76F51", amber="#E9C46A", sky="#5B8FB9", extra="#C084FC",
+                    hero="radial-gradient(520px 260px at 90% 0%,rgba(233,196,106,.42),transparent 60%),radial-gradient(560px 320px at 0% 100%,rgba(42,157,143,.35),transparent 60%),linear-gradient(120deg,#06201B 0%,#0D4A3C 55%,#1B7A5E 100%)",
+                    shadow="rgba(13,74,60,.35)", ring="#E9C46A", ringin="#0A2F27", hl1="#F6D98A", hl2="#F4A261", ew="#F6D98A", rgb="176,125,27"),
+    "Violet": dict(brand="#6D5BF7", brand2="#A15CFF", safe="#18B79A", risk="#FF5A7A", amber="#FFB547", sky="#38BDF8", extra="#A78BFA",
+                   hero="radial-gradient(520px 260px at 90% 0%,rgba(255,90,122,.5),transparent 60%),radial-gradient(560px 320px at 0% 100%,rgba(24,183,154,.32),transparent 60%),linear-gradient(120deg,#14102B 0%,#291A68 55%,#4630C2 100%)",
+                   shadow="rgba(41,26,104,.32)", ring="#FF5A7A", ringin="#1B1350", hl1="#FFB547", hl2="#FF5A7A", ew="#FFD79A", rgb="109,91,247"),
+}
+DEFAULT_PALETTE = "Sunset"
+PAL = PALETTES[st.session_state.get("palette", DEFAULT_PALETTE)]
+NAVY, TEAL, CORAL, GOLD, SKY = PAL["brand"], PAL["safe"], PAL["risk"], PAL["amber"], PAL["sky"]
+
+
+def rgba_(hex_color, alpha):
+    h = hex_color.lstrip("#")
+    return f"rgba({int(h[0:2], 16)},{int(h[2:4], 16)},{int(h[4:6], 16)},{alpha})"
 STATUS_COLORS = {"Not_Canceled": TEAL, "Canceled": CORAL}
 MODEL_COLORS = {"Logistic Regression": SKY, "Random Forest": TEAL, "XGBoost": GOLD}
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
@@ -54,7 +74,7 @@ def pretty_feature(name: str) -> str:
 
 CSS = r"""
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&display=swap');
-:root{--brand:#6D5BF7;--safe:#18B79A;--risk:#FF5A7A;--amber:#FFB547;--line:rgba(128,128,128,.22);--soft:rgba(128,128,128,.07);}
+:root{--brand:__BRAND__;--brand2:__BRAND2__;--safe:__SAFE__;--risk:__RISK__;--amber:__AMBER__;--line:rgba(128,128,128,.22);--soft:rgba(128,128,128,.07);}
 html,body,.stApp,[class*="css"],button,input,textarea,select{font-family:'Manrope',sans-serif;}
 h1,h2,h3,h4{font-family:'Fraunces',serif!important;letter-spacing:-.015em;font-weight:600!important;}
 h3{font-size:1.55rem!important;margin-top:1.4rem!important;}
@@ -66,25 +86,25 @@ section[data-testid="stSidebar"],[data-testid="stSidebarCollapsedControl"],[data
 hr{border-color:var(--line)!important;}
 .mast{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:.6rem;margin-bottom:.8rem;}
 .brand{font-family:'Fraunces',serif;font-size:1.3rem;font-weight:600;display:flex;align-items:center;gap:.6rem;}
-.brand .dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--risk));box-shadow:0 0 0 4px rgba(109,91,247,.18);}
+.brand .dot{width:14px;height:14px;border-radius:50%;background:linear-gradient(135deg,var(--brand),var(--risk));box-shadow:0 0 0 4px rgba(__RGB__,.20);}
 .meta span{display:inline-block;font-size:.74rem;font-weight:700;padding:.3rem .75rem;border:1px solid var(--line);border-radius:999px;margin-left:.4rem;opacity:.85;}
 .sec{margin:1rem 0 1.3rem;}
 .eyebrow{font-size:.72rem;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:var(--brand);}
 .ttl{font-family:'Fraunces',serif;font-size:2.5rem;line-height:1.08;font-weight:600;letter-spacing:-.02em;margin:.25rem 0 .4rem;}
 .lede{opacity:.68;max-width:780px;font-size:1.02rem;line-height:1.55;}
 .hero{display:flex;align-items:center;justify-content:space-between;gap:2rem;border-radius:28px;padding:2.9rem 3.1rem;color:#fff;margin:.4rem 0 1.6rem;position:relative;overflow:hidden;
-background:radial-gradient(520px 260px at 90% 0%,rgba(255,90,122,.5),transparent 60%),radial-gradient(560px 320px at 0% 100%,rgba(24,183,154,.32),transparent 60%),linear-gradient(120deg,#14102B 0%,#291A68 55%,#4630C2 100%);
-box-shadow:0 24px 60px rgba(41,26,104,.32);}
+background:__HERO__;
+box-shadow:0 24px 60px __SHADOW__;}
 .hero:before{content:"";position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(rgba(255,255,255,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.05) 1px,transparent 1px);background-size:46px 46px;-webkit-mask-image:linear-gradient(120deg,#000,transparent 70%);mask-image:linear-gradient(120deg,#000,transparent 70%);}
 .hero-l{position:relative;max-width:700px;}
-.eyebrow-w{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#FFD79A;margin-bottom:.9rem;}
+.eyebrow-w{font-size:.72rem;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:__EW__;margin-bottom:.9rem;}
 .hero .ht{font-family:'Fraunces',serif;color:#fff;font-size:3.2rem;line-height:1.06;font-weight:600;letter-spacing:-.025em;margin:0 0 1rem;}
-.hl{background:linear-gradient(90deg,#FFB547,#FF5A7A);-webkit-background-clip:text;background-clip:text;color:transparent;font-style:italic;}
+.hl{background:linear-gradient(90deg,__HL1__,__HL2__);-webkit-background-clip:text;background-clip:text;color:transparent;font-style:italic;}
 .hero p{color:rgba(255,255,255,.78);font-size:1.06rem;line-height:1.6;margin:0 0 1.3rem;max-width:620px;}
 .hchips span{display:inline-block;font-size:.76rem;font-weight:700;padding:.34rem .85rem;border-radius:999px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2);margin:0 .4rem .4rem 0;color:#fff;}
 .hero-r{position:relative;flex:none;}
-.ring{width:196px;height:196px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#FF5A7A calc(var(--p)*1%),rgba(255,255,255,.14) 0);box-shadow:0 0 60px rgba(255,90,122,.35);}
-.ringin{width:146px;height:146px;border-radius:50%;background:#1B1350;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;}
+.ring{width:196px;height:196px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(__RING__ calc(var(--p)*1%),rgba(255,255,255,.14) 0);box-shadow:0 0 60px rgba(255,255,255,.12);}
+.ringin{width:146px;height:146px;border-radius:50%;background:__RINGIN__;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;}
 .ringin b{font-family:'Fraunces',serif;font-size:2.7rem;font-weight:600;line-height:1;}
 .ringin span{font-size:.7rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;opacity:.7;margin-top:.3rem;}
 @media (max-width:900px){.hero{flex-direction:column;align-items:flex-start;padding:2rem 1.5rem;}.hero .ht{font-size:2.2rem;}.hero-r{display:none;}.ttl{font-size:1.9rem;}}
@@ -94,16 +114,16 @@ box-shadow:0 24px 60px rgba(41,26,104,.32);}
 .kpi .l{font-size:.68rem;font-weight:800;letter-spacing:.13em;text-transform:uppercase;opacity:.6;margin-top:.2rem;}
 .kpi .v{font-family:'Fraunces',serif;font-size:2.15rem;font-weight:600;line-height:1.1;margin:.3rem 0 .15rem;}
 .kpi .s{font-size:.8rem;opacity:.6;}
-.kpi svg{position:absolute;right:1rem;top:1.35rem;}
+.kpi svg{position:absolute;right:1rem;bottom:.95rem;}
 .insight{min-height:205px;border-radius:18px;padding:1.25rem 1.3rem;background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--c);height:100%;}
-.insight .big{font-family:'Fraunces',serif;font-size:1.9rem;font-weight:600;color:var(--c);line-height:1.1;margin-bottom:.4rem;}
+.insight .big{font-family:'Fraunces',serif;font-size:1.9rem;font-weight:600;color:color-mix(in srgb,var(--c) 72%,currentColor);line-height:1.1;margin-bottom:.4rem;}
 .insight .t{font-weight:800;margin-bottom:.25rem;}
 .insight .d{font-size:.88rem;opacity:.72;line-height:1.5;}
 .callout{border-radius:14px;padding:.85rem 1.1rem;margin:.7rem 0 1.1rem;background:color-mix(in srgb,var(--amber) 11%,transparent);border:1px solid color-mix(in srgb,var(--amber) 38%,transparent);}
 .callout .lbl{display:block;font-size:.64rem;font-weight:800;letter-spacing:.17em;text-transform:uppercase;color:var(--amber);margin-bottom:.15rem;}
 .chip{display:inline-flex;align-items:center;margin:.22rem .35rem .22rem 0;padding:.38rem .85rem;border-radius:999px;font-size:.84rem;border:1px solid var(--line);background:var(--soft);}
 .chip:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:.5rem;}
-.chip b{color:var(--c);margin-left:.45rem;}
+.chip b{color:color-mix(in srgb,var(--c) 72%,currentColor);margin-left:.45rem;}
 .step{padding:1.1rem 1.05rem;border-radius:16px;border:1px solid var(--line);background:var(--soft);height:100%;}
 .step .n{font-family:'Fraunces',serif;font-size:2rem;font-weight:600;line-height:1;background:linear-gradient(120deg,var(--brand),var(--risk));-webkit-background-clip:text;background-clip:text;color:transparent;}
 .step .t{font-weight:800;margin-top:.45rem;}.step .d{font-size:.8rem;opacity:.65;}
@@ -117,19 +137,23 @@ box-shadow:0 24px 60px rgba(41,26,104,.32);}
 [data-testid="stTab"][aria-selected="true"] p{color:var(--brand)!important;}
 [data-testid="stTab"] > div[data-rac]{background:var(--brand)!important;background-color:var(--brand)!important;}
 .stButton>button,.stDownloadButton>button{border-radius:999px;font-weight:700;padding:.45rem 1.3rem;}
-button[kind="primary"],button[data-testid="stBaseButton-primary"]{background:linear-gradient(120deg,#6D5BF7,#A15CFF)!important;border:none!important;color:#fff!important;}
+button[kind="primary"],button[data-testid="stBaseButton-primary"]{background:linear-gradient(120deg,var(--brand),var(--brand2))!important;border:none!important;color:#fff!important;}
 [data-testid="stMetric"]{background:var(--soft);border:1px solid var(--line);border-radius:16px;padding:.85rem 1.05rem;}
 [data-testid="stExpander"]{border-radius:14px;border:1px solid var(--line);}
 [data-testid="stButtonGroup"] button{font-weight:700;border-radius:999px!important;border:1px solid var(--line)!important;margin-right:.3rem;padding:.35rem 1.1rem;}
-[data-testid="stButtonGroup"] button[aria-checked="true"]{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important;box-shadow:0 6px 16px rgba(109,91,247,.35);}
+[data-testid="stButtonGroup"] button[aria-checked="true"]{background:var(--brand)!important;color:#fff!important;border-color:var(--brand)!important;box-shadow:0 6px 16px rgba(__RGB__,.35);}
 [data-testid="stButtonGroup"] button[aria-checked="true"] *{color:#fff!important;}
 [data-testid="stAppDeployButton"],[data-testid="stToolbar"]{display:none!important;}
 .foot{text-align:center;opacity:.5;font-size:.8rem;margin-top:2rem;}
 """
+for _k, _v in {"__BRAND__": PAL["brand"], "__BRAND2__": PAL["brand2"], "__SAFE__": PAL["safe"], "__RISK__": PAL["risk"], "__AMBER__": PAL["amber"],
+               "__RGB__": PAL["rgb"], "__HERO__": PAL["hero"], "__SHADOW__": PAL["shadow"], "__EW__": PAL["ew"], "__HL1__": PAL["hl1"],
+               "__HL2__": PAL["hl2"], "__RING__": PAL["ring"], "__RINGIN__": PAL["ringin"]}.items():
+    CSS = CSS.replace(_k, _v)
 st.markdown(f"<style>{CSS}</style>", unsafe_allow_html=True)
 
 
-def spark(vals, color, w=96, h=34):
+def spark(vals, color, w=62, h=26):
     v = np.array(vals, dtype=float)
     if len(v) < 2 or np.ptp(v) == 0:
         return ""
@@ -289,9 +313,12 @@ if summary is not None:
     if len(row):
         auc = float(row["roc_auc_mean"].iloc[0])
 auc_txt = f" · AUC {auc:.3f}" if auc else ""
-st.markdown(f'<div class="mast"><div class="brand"><span class="dot"></span>Hotel Cancellation Insight</div>'
-            f'<div class="meta"><span>{len(df_all):,} reservations</span><span>2017–2018</span><span>{best_name}{auc_txt}</span></div></div>',
-            unsafe_allow_html=True)
+mc1, mc2 = st.columns([4.2, 1])
+mc1.markdown(f'<div class="mast"><div class="brand"><span class="dot"></span>Hotel Cancellation Insight</div>'
+             f'<div class="meta"><span>{len(df_all):,} reservations</span><span>2017–2018</span><span>{best_name}{auc_txt}</span></div></div>',
+             unsafe_allow_html=True)
+mc2.selectbox("Color theme", list(PALETTES), index=list(PALETTES).index(DEFAULT_PALETTE), key="palette",
+              format_func=lambda x: f"Theme: {x}", label_visibility="collapsed")
 _sel = st.segmented_control("Navigation", PAGES, default=PAGES[0], key="nav", label_visibility="collapsed")
 if _sel is None:
     _sel = st.session_state.get("_last_nav", PAGES[0])
@@ -370,7 +397,7 @@ if page == PAGES[0]:
         t = df_all.groupby(["arrival_year", "arrival_month"]).agg(res=("canceled", "size"), rate=("canceled", "mean")).reset_index()
         t["label"] = t["arrival_month"].apply(lambda m: MONTHS[m - 1]) + " " + t["arrival_year"].astype(str)
         fig = go.Figure()
-        fig.add_bar(x=t["label"], y=t["res"], name="Reservations", marker_color="rgba(109,91,247,.40)")
+        fig.add_bar(x=t["label"], y=t["res"], name="Reservations", marker_color=rgba_(NAVY, .40))
         fig.add_scatter(x=t["label"], y=t["rate"] * 100, name="Cancellation rate (%)", yaxis="y2",
                         mode="lines+markers", line=dict(color=CORAL, width=3))
         fig.update_layout(title="Booking pulse: volume vs cancellation rate",
@@ -443,7 +470,7 @@ elif page == PAGES[1]:
         g = df.groupby("arrival_month").agg(rate=("canceled", "mean"), n=("canceled", "size")).reset_index()
         g["bulan"] = g["arrival_month"].apply(lambda x: MONTHS[x - 1])
         fig = go.Figure()
-        fig.add_bar(x=g["bulan"], y=g["n"], name="Reservations", marker_color="rgba(109,91,247,.35)")
+        fig.add_bar(x=g["bulan"], y=g["n"], name="Reservations", marker_color=rgba_(NAVY, .35))
         fig.add_scatter(x=g["bulan"], y=g["rate"] * 100, name="Cancellation rate (%)", yaxis="y2", mode="lines+markers",
                         line=dict(color=CORAL, width=3), marker=dict(size=9))
         fig.update_layout(title="Busy season isn't always safe season", yaxis2=dict(overlaying="y", side="right", showgrid=False, ticksuffix="%"),
@@ -560,7 +587,7 @@ elif page == PAGES[2]:
         pr["cum_can"] = pr["batal"].cumsum() / pr["batal"].sum() * 100
         fig = go.Figure()
         fig.add_scatter(x=[0] + pr["cum_res"].tolist(), y=[0] + pr["cum_can"].tolist(), fill="tozeroy", name="Profiles sorted from riskiest",
-                        line=dict(color=CORAL, width=3), fillcolor="rgba(255,90,122,.18)")
+                        line=dict(color=CORAL, width=3), fillcolor=rgba_(CORAL, .18))
         fig.add_scatter(x=[0, 100], y=[0, 100], name="No segmentation", line=dict(color="gray", dash="dash"))
         fig.update_layout(title="Gain curve: how concentrated are cancellations?", xaxis_title="% of reservations (from riskiest profiles)",
                           yaxis_title="% of cancellations captured", legend=dict(orientation="h", y=-0.25))
@@ -667,7 +694,7 @@ elif page == PAGES[3]:
             a, b = st.columns(2)
             fpr, tpr, _ = roc_curve(y_, oof)
             fig = go.Figure()
-            fig.add_scatter(x=fpr, y=tpr, name=f"AUC = {roc_auc_score(y_, oof):.3f}", line=dict(color=TEAL, width=3), fill="tozeroy", fillcolor="rgba(24,183,154,.15)")
+            fig.add_scatter(x=fpr, y=tpr, name=f"AUC = {roc_auc_score(y_, oof):.3f}", line=dict(color=TEAL, width=3), fill="tozeroy", fillcolor=rgba_(TEAL, .15))
             fig.add_scatter(x=[1 - spec], y=[sens], mode="markers", name="Selected threshold", marker=dict(size=14, color=CORAL, line=dict(width=2, color="white")))
             fig.add_scatter(x=[0, 1], y=[0, 1], line=dict(dash="dash", color="gray"), name="Random")
             fig.update_layout(title="ROC Curve (out-of-fold)", xaxis_title="False Positive Rate", yaxis_title="True Positive Rate", legend=dict(orientation="h", y=-0.25))
@@ -690,7 +717,7 @@ elif page == PAGES[3]:
         with r2:
             a, b = st.columns([1, 1.3])
             cm = pd.DataFrame([[tn, fp], [fn, tp]], index=["Actual: Not canceled", "Actual: Canceled"], columns=["Predicted: Not canceled", "Predicted: Canceled"])
-            fig = px.imshow(cm, text_auto=",d", color_continuous_scale=[[0, "rgba(24,183,154,.15)"], [1, TEAL]], title=f"Confusion matrix @ {th:.2f}")
+            fig = px.imshow(cm, text_auto=",d", color_continuous_scale=[[0, rgba_(TEAL, .15)], [1, TEAL]], title=f"Confusion matrix @ {th:.2f}")
             fig.update_layout(coloraxis_showscale=False)
             a.plotly_chart(style_fig(fig, 380), width="stretch")
             ts = np.linspace(0.05, 0.95, 91)
@@ -817,8 +844,8 @@ elif page == PAGES[4]:
         fig = go.Figure(go.Indicator(mode="gauge+number", value=p * 100, number=dict(suffix="%", font=dict(size=46)),
                                      title=dict(text="Cancellation probability"),
                                      gauge=dict(axis=dict(range=[0, 100]), bar=dict(color=clr, thickness=0.3),
-                                                steps=[dict(range=[0, 30], color="rgba(24,183,154,.25)"), dict(range=[30, 50], color="rgba(255,181,71,.28)"),
-                                                       dict(range=[50, 100], color="rgba(255,90,122,.25)")],
+                                                steps=[dict(range=[0, 30], color=rgba_(TEAL, .25)), dict(range=[30, 50], color=rgba_(GOLD, .28)),
+                                                       dict(range=[50, 100], color=rgba_(CORAL, .25))],
                                                 threshold=dict(line=dict(color="gray", width=4), value=50))))
         st.plotly_chart(style_fig(fig, 300), width="stretch")
         st.markdown(f'<div class="verdict" style="--c:{clr}">{head}<small>{sub}</small></div>', unsafe_allow_html=True)
@@ -947,7 +974,7 @@ elif page == PAGES[6]:
     wf.update_layout(title="From action to profit")
     a.plotly_chart(style_fig(wf, 400), width="stretch")
     fig = go.Figure()
-    fig.add_scatter(x=ts, y=nets, line=dict(color=GOLD, width=3), name="Net profit", fill="tozeroy", fillcolor="rgba(255,181,71,.15)")
+    fig.add_scatter(x=ts, y=nets, line=dict(color=GOLD, width=3), name="Net profit", fill="tozeroy", fillcolor=rgba_(GOLD, .15))
     fig.add_scatter(x=[t_best], y=[nets.max()], mode="markers+text", text=[f"optimum {t_best:.2f}"], textposition="top center",
                     marker=dict(size=14, color=TEAL, line=dict(width=2, color="white")), name="Optimal threshold")
     fig.add_scatter(x=[th], y=[net(th)], mode="markers", marker=dict(size=12, color=CORAL), name="Your choice")
@@ -968,7 +995,7 @@ else:
         ("", "Watch the online channel", f"Online segment cancels {rate(df_all, df_all['market_segment_type'] == 'Online'):.0f}%, Corporate only {rate(df_all, df_all['market_segment_type'] == 'Corporate'):.0f}%. Test different cancellation policies per channel.", GOLD),
         ("", "Nurture loyal guests", f"Repeat guests cancel {rate(df_all, df_all['repeated_guest'] == 1):.1f}%. A loyalty program can be the most stable source of occupancy.", SKY),
         ("", "Measured overbooking", "Use the model's probabilities to decide how many buffer rooms to hold each day, instead of a fixed number.", NAVY),
-        ("", "Prioritize follow-up", "Reservations with probability ≥ 50% can get reminders or schedule-adjustment offers first.", "#A78BFA"),
+        ("", "Prioritize follow-up", "Reservations with probability ≥ 50% can get reminders or schedule-adjustment offers first.", PAL["extra"]),
     ]
     for i in range(0, len(acts), 3):
         for col, (e, t, d, c) in zip(st.columns(3), acts[i:i + 3]):
